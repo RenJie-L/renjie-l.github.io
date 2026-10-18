@@ -2,6 +2,7 @@
 title: '从 Catmull–Rom 到稳定的 Three.js 相机轨迹'
 description: '从 Catmull–Rom 样条出发，理解 Three.js 中的曲线参数化、弧长采样、相机姿态与稳定路径跟随的工程实现。'
 publishDate: 2026-09-09
+updatedDate: 2026-10-19
 tags:
   - Three.js
   - 3D
@@ -15,6 +16,8 @@ hasMath: true
 readingTime: 20
 language: 'zh-CN'
 ---
+
+import CatmullRomDemo from '@/components/demos/CatmullRomDemo.astro';
 
 ![Catmull–Rom 与 Three.js 相机轨迹封面](https://user-platform-oss.kujiale.com/upms/direct/61baf11efd82aad6-1788954157021-1.png)
 
@@ -44,6 +47,14 @@ Three.js 已经内置了 `CatmullRomCurve3`，所以“生成一条平滑曲线�
 - Frenet Frame 和 Parallel Transport 分别解决什么问题？
 
 这篇文章会从 Catmull–Rom 本身出发，一直走到一套可以实际用于 Three.js、3DGS 和建筑漫游的相机轨迹方案。
+
+## 先动手：编辑一条相机路径
+
+下面的演示使用 Three.js 的 `CatmullRomCurve3` 计算曲线。你可以拖动六个控制点、切换三种曲线类型，再播放或拖动进度，观察相机沿路径的位置与切线朝向。所有节点都位于同一高度，画面展示 XZ 平面的俯视图。
+
+试着把两个相邻节点拉近，比较不同参数化的曲线形状；再切换“按参数”和“按弧长”，观察等进度采样点的疏密与相机速度。Uniform 模式还可以调节 `tension`。相机用时 10 秒走完整条路径，到终点后停止；拖动节点或进度会暂停播放。
+
+<CatmullRomDemo />
 
 ---
 

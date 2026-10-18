@@ -1,0 +1,584 @@
+---
+import { Pause, Play, RotateCcw } from '@lucide/astro';
+
+const points = [
+  [82, 250],
+  [210, 100],
+  [275, 95],
+  [435, 265],
+  [520, 250],
+  [638, 110],
+];
+---
+
+<catmull-rom-demo class="curve-demo" data-pagefind-ignore>
+  <div class="demo-heading">
+    <div>
+      <span class="demo-eyebrow">INTERACTIVE · 01</span>
+      <strong>把路径交给你</strong>
+    </div>
+    <span class="demo-tag">Catmull–Rom</span>
+  </div>
+
+  <p class="demo-intro">拖动 P0–P5 改变路径，观察相机的位置与朝向。</p>
+
+  <fieldset class="demo-controls" disabled data-controls>
+    <legend class="sr-only">路径演示控制</legend>
+    <div class="demo-options">
+      <label>
+        <span>曲线类型</span>
+        <select data-curve-type>
+          <option value="centripetal">Centripetal · 向心</option>
+          <option value="catmullrom">Uniform · 均匀</option>
+          <option value="chordal">Chordal · 弦长</option>
+        </select>
+      </label>
+      <label>
+        <span>运动采样</span>
+        <select data-sampling>
+          <option value="arc">按弧长 · getPointAt</option>
+          <option value="parameter">按参数 · getPoint</option>
+        </select>
+      </label>
+      <button type="button" class="demo-reset" data-reset>
+        <RotateCcw size={15} /> 重置
+      </button>
+    </div>
+
+    <div class="tension-control" data-tension-control hidden>
+      <label>
+        <span>张力 tension</span>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          value="0.5"
+          data-tension
+        />
+      </label>
+      <output data-tension-value>0.50</output>
+    </div>
+
+    <div class="demo-viewport">
+      <div class="viewport-label" aria-hidden="true">
+        <span>TOP VIEW</span><span>XZ 平面 · 固定高度</span>
+      </div>
+      <svg
+        class="path-editor"
+        viewBox="0 0 720 360"
+        role="group"
+        aria-label="相机路径编辑器，六个控制点可拖动，也可聚焦后用方向键移动"
+        data-editor
+      >
+        <g class="editor-grid" aria-hidden="true">
+          {
+            Array.from({ length: 17 }, (_, i) => (
+              <line x1={(i + 1) * 40} y1="40" x2={(i + 1) * 40} y2="320" />
+            ))
+          }
+          {
+            Array.from({ length: 8 }, (_, i) => (
+              <line x1="40" y1={(i + 1) * 40} x2="680" y2={(i + 1) * 40} />
+            ))
+          }
+        </g>
+        <polyline class="control-polygon" data-polygon aria-hidden="true"
+        ></polyline>
+        <path class="curve-halo" data-curve-halo aria-hidden="true"></path>
+        <path class="curve-path" data-curve-path aria-hidden="true"></path>
+        <g class="sample-points" data-samples aria-hidden="true"></g>
+        <g
+          class="camera-marker"
+          data-camera
+          aria-hidden="true"
+          visibility="hidden"
+        >
+          <path class="camera-fov" d="M 0 0 L 48 -26 L 48 26 Z"></path>
+          <circle r="15" class="camera-ring"></circle>
+          <path class="camera-arrow" d="M 10 0 L -6 -6 L -3 0 L -6 6 Z"></path>
+        </g>
+        {
+          points.map(([x, y], index) => (
+            <g
+              class="control-point"
+              data-point={index}
+              transform={`translate(${x} ${y})`}
+              tabindex="0"
+              role="button"
+              aria-label={`控制点 P${index}，用方向键移动，Shift 加速`}
+            >
+              <title>{`拖动 P${index}，或使用方向键移动`}</title>
+              <circle class="point-hit" r="23" />
+              <circle class="point-ring" r="11" />
+              <circle class="point-core" r="3" />
+              <text y="-21" text-anchor="middle" aria-hidden="true">
+                {`P${index}`}
+              </text>
+            </g>
+          ))
+        }
+      </svg>
+      <div class="viewport-legend" aria-hidden="true">
+        <span><i class="legend-line"></i>相机路径</span>
+        <span><i class="legend-dot"></i>等进度采样</span>
+        <span><i class="legend-camera"></i>相机与朝向</span>
+      </div>
+    </div>
+
+    <div class="demo-transport">
+      <button type="button" class="demo-play" data-play aria-pressed="false">
+        <span data-play-icon><Play size={16} fill="currentColor" /></span>
+        <span data-pause-icon hidden
+          ><Pause size={16} fill="currentColor" /></span
+        >
+        <span data-play-label>播放</span>
+      </button>
+      <label class="progress-control">
+        <span class="sr-only">相机路径进度</span>
+        <input
+          type="range"
+          min="0"
+          max="1000"
+          step="1"
+          value="0"
+          data-progress
+          aria-valuetext="0%"
+        />
+      </label>
+      <output class="progress-value" data-progress-value>0.0%</output>
+    </div>
+  </fieldset>
+
+  <div class="demo-notes">
+    <p data-explanation>
+      向心参数化适合从不等距控制点开始；按弧长采样让相机近似匀速前进。
+    </p>
+    <p class="demo-hint">
+      提示：把两个节点拉近，再切换曲线类型。聚焦节点后也可用方向键微调。
+    </p>
+    <p class="demo-status" role="status" data-status>正在准备交互演示…</p>
+    <button type="button" class="demo-retry" data-retry hidden
+      >重新加载演示</button
+    >
+  </div>
+  <noscript>启用 JavaScript 后，可拖动控制点并播放相机轨迹。</noscript>
+</catmull-rom-demo>
+
+<script>
+  import type { CatmullRomDemoController } from '@/scripts/demos/CatmullRomDemo';
+
+  class CatmullRomDemoElement extends HTMLElement {
+    private observer?: IntersectionObserver;
+    private controller?: CatmullRomDemoController;
+    private loading = false;
+    private generation = 0;
+    private visible = false;
+
+    connectedCallback() {
+      this.generation += 1;
+      this.observer = new IntersectionObserver((entries) => {
+        this.visible = entries.some((entry) => entry.isIntersecting);
+        this.controller?.setVisible(this.visible);
+        if (this.visible) void this.load();
+      });
+      this.observer.observe(this);
+      this.querySelector('[data-retry]')?.addEventListener('click', this.retry);
+    }
+
+    private retry = () => {
+      void this.load();
+    };
+
+    private async load() {
+      if (this.controller || this.loading) return;
+      this.loading = true;
+      const generation = this.generation;
+      const status = this.querySelector<HTMLElement>('[data-status]')!;
+      const retry = this.querySelector<HTMLButtonElement>('[data-retry]')!;
+      retry.hidden = true;
+      status.textContent = '正在准备交互演示…';
+      try {
+        const { CatmullRomDemoController } =
+          await import('@/scripts/demos/CatmullRomDemo');
+        if (!this.isConnected || this.generation !== generation) return;
+        this.controller = new CatmullRomDemoController(this);
+        this.controller.setVisible(this.visible);
+        status.textContent = '';
+      } catch {
+        if (!this.isConnected || this.generation !== generation) return;
+        status.textContent = '演示暂时未能加载，请重试。';
+        retry.hidden = false;
+      } finally {
+        if (this.generation === generation) this.loading = false;
+      }
+    }
+
+    disconnectedCallback() {
+      this.generation += 1;
+      this.loading = false;
+      this.observer?.disconnect();
+      this.controller?.dispose();
+      this.controller = undefined;
+      this.querySelector('[data-retry]')?.removeEventListener(
+        'click',
+        this.retry,
+      );
+    }
+  }
+
+  if (!customElements.get('catmull-rom-demo')) {
+    customElements.define('catmull-rom-demo', CatmullRomDemoElement);
+  }
+</script>
+
+<style>
+  .curve-demo {
+    display: block;
+    margin: 2rem 0 2.5rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    isolation: isolate;
+  }
+  .curve-demo [hidden] {
+    display: none !important;
+  }
+  .demo-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.4rem 1.4rem 0;
+  }
+  .demo-heading > div {
+    display: grid;
+    gap: 0.35rem;
+  }
+  .demo-eyebrow {
+    color: var(--accent);
+    font:
+      600 0.64rem/1.5 ui-monospace,
+      monospace;
+    letter-spacing: 0.12em;
+  }
+  .demo-heading strong {
+    font-size: 1.15rem;
+    letter-spacing: -0.025em;
+  }
+  .demo-tag {
+    padding: 0.25rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    color: var(--muted);
+    font:
+      0.68rem/1.5 ui-monospace,
+      monospace;
+  }
+  .curve-demo .demo-intro {
+    margin: 0.5rem 1.4rem 1.2rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .demo-controls {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .demo-options {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0 1.4rem 1.2rem;
+  }
+  .demo-options label {
+    display: grid;
+    flex: 1;
+    gap: 0.35rem;
+    min-width: 160px;
+    color: var(--muted);
+    font-size: 0.7rem;
+  }
+  select {
+    min-width: 0;
+    width: 100%;
+    min-height: 40px;
+    padding: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 40px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  button:hover {
+    border-color: var(--accent);
+  }
+  .demo-controls:disabled {
+    opacity: 0.55;
+  }
+  .tension-control {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0 1.4rem 1rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .tension-control label {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 1rem;
+  }
+  .tension-control input {
+    flex: 1;
+    min-width: 0;
+  }
+  .demo-viewport {
+    position: relative;
+    border-block: 1px solid var(--line);
+    background: var(--surface-2);
+  }
+  .viewport-label {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.85rem 1.1rem 0;
+    color: var(--muted);
+    font:
+      0.62rem/1.5 ui-monospace,
+      monospace;
+    letter-spacing: 0.04em;
+  }
+  .path-editor {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .editor-grid {
+    stroke: var(--line);
+    stroke-width: 0.7;
+  }
+  .control-polygon {
+    fill: none;
+    stroke: var(--muted);
+    stroke-dasharray: 4 6;
+    stroke-width: 1;
+    opacity: 0.45;
+  }
+  .curve-halo,
+  .curve-path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .curve-halo {
+    stroke-width: 10;
+    opacity: 0.07;
+  }
+  .curve-path {
+    stroke-width: 2.5;
+  }
+  .sample-points {
+    fill: var(--accent);
+    opacity: 0.45;
+  }
+  .control-point {
+    cursor: grab;
+    touch-action: none;
+  }
+  .control-point[data-dragging] {
+    cursor: grabbing;
+  }
+  .point-hit {
+    fill: transparent;
+  }
+  .point-ring {
+    fill: var(--surface);
+    stroke: var(--accent);
+    stroke-width: 2;
+  }
+  .point-core {
+    fill: var(--accent);
+  }
+  .control-point:hover .point-ring,
+  .control-point:focus .point-ring,
+  .control-point[data-dragging] .point-ring {
+    fill: var(--accent-soft);
+    stroke-width: 3;
+  }
+  .control-point text {
+    fill: var(--muted);
+    font:
+      12px ui-monospace,
+      monospace;
+    paint-order: stroke;
+    stroke: var(--surface-2);
+    stroke-width: 5px;
+    pointer-events: none;
+  }
+  .camera-marker {
+    color: #c97a21;
+    pointer-events: none;
+  }
+  .camera-fov {
+    fill: currentColor;
+    opacity: 0.16;
+  }
+  .camera-ring {
+    fill: var(--surface);
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+  .camera-arrow {
+    fill: currentColor;
+  }
+  .viewport-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.3rem;
+    padding: 0 0.8rem 0.9rem;
+    color: var(--muted);
+    font-size: 0.65rem;
+  }
+  .viewport-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .legend-line {
+    width: 17px;
+    border-top: 2px solid var(--accent);
+  }
+  .legend-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.5;
+  }
+  .legend-camera {
+    width: 8px;
+    height: 8px;
+    border: 2px solid #c97a21;
+    border-radius: 50%;
+  }
+  .demo-transport {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.4rem;
+  }
+  .demo-play {
+    min-width: 84px;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--surface);
+  }
+  .demo-play span {
+    display: inline-flex;
+  }
+  .progress-control {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+  }
+  input[type='range'] {
+    width: 100%;
+    min-height: 32px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .progress-value,
+  .tension-control output {
+    min-width: 6ch;
+    text-align: right;
+    color: var(--muted);
+    font:
+      0.75rem/1.5 ui-monospace,
+      monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .demo-notes {
+    padding: 0 1.4rem 1.2rem;
+  }
+  .curve-demo .demo-notes p {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.65;
+  }
+  .curve-demo .demo-notes .demo-hint {
+    margin-top: 0.35rem;
+    color: var(--muted);
+    font-size: 0.7rem;
+  }
+  .demo-status:empty {
+    display: none;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  @media (max-width: 560px) {
+    .demo-heading {
+      padding: 1rem 1rem 0;
+    }
+    .curve-demo .demo-intro {
+      margin-inline: 1rem;
+    }
+    .demo-options,
+    .demo-transport,
+    .tension-control {
+      padding-inline: 1rem;
+    }
+    .demo-options label {
+      min-width: 125px;
+    }
+    .demo-reset {
+      min-height: 34px;
+    }
+    .demo-tag {
+      display: none;
+    }
+    .demo-transport {
+      gap: 0.6rem;
+    }
+    .demo-play {
+      min-width: 70px;
+      padding-inline: 0.5rem;
+    }
+    .demo-notes {
+      padding-inline: 1rem;
+    }
+  }
+</style>
