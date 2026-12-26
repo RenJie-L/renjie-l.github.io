@@ -16,7 +16,7 @@ const featured = articles
 const projects = (await getCollection('projects'))
   .filter((project) => project.data.featured)
   .sort(byFeaturedProject)
-  .slice(0, 3);
+  .slice(0, 4);
 const directions = [
   {
     icon: Box,

@@ -14,7 +14,7 @@ links:
   - label: '进入场景'
     url: '/experiments/gaussian-splat'
 featured: true
-featuredOrder: 3
+featuredOrder: 4
 cover:
   src: '/assets/experiments/gaussian-splat/cover.jpg'
   alt: '由冷暖色高斯粒子重建而成的室内三维空间'

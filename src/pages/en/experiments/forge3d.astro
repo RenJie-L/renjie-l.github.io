@@ -1,0 +1,18 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Forge from '@/components/forge3d/Forge.vue';
+---
+
+<BaseLayout
+  immersive
+  hasTranslation
+  title="Forge3D · Assembly inspector"
+  description="Inspect, section, measure and benchmark a radial engine in WebGL."
+  image="/assets/forge3d/cover.webp"
+>
+  <Forge client:only="vue" english
+    ><div slot="fallback" style="padding:10vw;text-align:center">
+      Forge3D · Loading workspace…
+    </div></Forge
+  >
+</BaseLayout>

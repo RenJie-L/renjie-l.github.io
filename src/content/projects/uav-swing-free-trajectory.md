@@ -5,7 +5,7 @@ period: '2022.03 — 2023.06'
 sortDate: '2023-06'
 role: '第一作者 / 科研开发'
 kind: 'research'
-featuredOrder: 2
+featuredOrder: 3
 technologies: ['DQN', 'PyTorch', 'Gym', 'C++', 'ROS', 'MAVROS', 'PX4']
 highlights:
   - '建立二维吊载动力学模型与 Gym 训练环境，设计区域近似探索 DQN 和分区奖励。'

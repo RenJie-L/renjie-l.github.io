@@ -1,0 +1,661 @@
+.forge {
+  --ink: #202c40;
+  --faint: #657287;
+  --edge: #e1e6ed;
+  --blue: #245ee9;
+  --tint: #eaf1ff;
+  color-scheme: light;
+  display: grid;
+  grid-template-rows: 56px 1fr 32px;
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  background: #fff;
+  color: var(--ink);
+  font:
+    13px/1.45 Inter,
+    'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+  isolation: isolate;
+}
+.forge
+  :where(
+    header,
+    footer,
+    nav,
+    h2,
+    h3,
+    button,
+    a,
+    label,
+    .pair,
+    .record,
+    .search,
+    .row,
+    .brand,
+    .toolbar,
+    .bottom,
+    .hint,
+    .labtitle,
+    .secondary > div
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.forge button,
+.forge a,
+.forge select {
+  background: none;
+  cursor: pointer;
+  border-radius: 6px;
+  white-space: nowrap;
+  transition: background 0.16s;
+  color: inherit;
+  font-weight: 500;
+  justify-content: center;
+  padding: 6px;
+}
+.forge button:hover,
+.forge a:hover,
+.forge select:hover {
+  background: #eff3f9;
+}
+.forge button:disabled,
+.forge fieldset:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.forge button.active,
+.forge .chosen {
+  background: var(--tint);
+  color: var(--blue);
+}
+.forge :where(button, h2, h3, a, .brand, .hint, .search, .labtitle) svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 1.8;
+  flex-shrink: 0;
+}
+.forge header {
+  background: #172234;
+  color: white;
+  padding: 0 16px;
+  gap: 14px;
+  z-index: 5;
+}
+.forge header :is(button, a):hover,
+.forge header .on {
+  background: #ffffff1c;
+  color: white;
+}
+.forge .brand {
+  font-weight: 750;
+  font-size: 20px;
+  letter-spacing: -0.8px;
+  gap: 0;
+}
+.forge .brand svg {
+  width: 25px;
+  height: 25px;
+  margin-right: 8px;
+  color: #91b6ff;
+}
+.forge .brand span {
+  color: #91b6ff;
+}
+.forge nav {
+  padding-left: 24px;
+  border-left: 1px solid #ffffff33;
+  margin-left: 12px;
+  color: #bdc8d8;
+}
+.forge nav button,
+.forge .open {
+  padding: 8px 13px;
+}
+.forge .open {
+  border: 1px solid #ffffff45;
+}
+.forge .grow {
+  flex: 1;
+}
+.forge .work {
+  display: grid;
+  grid-template-columns: clamp(218px, 17vw, 280px) minmax(0, 1fr) clamp(
+      242px,
+      18vw,
+      300px
+    );
+  min-height: 0;
+  position: relative;
+}
+.forge .work.lab {
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 20vw, 310px);
+}
+.forge aside {
+  background: white;
+  z-index: 3;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.forge .tree {
+  border-right: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+}
+.forge .properties {
+  border-left: 1px solid var(--edge);
+}
+.forge h2 {
+  font-size: 14px;
+  font-weight: 650;
+  border-bottom: 1px solid var(--edge);
+  padding: 16px 18px;
+}
+.forge small {
+  font-weight: 500;
+  font-size: 11px;
+  border-radius: 5px;
+  background: #f1f4f7;
+  padding: 1px 6px;
+  color: var(--faint);
+  margin-left: auto;
+}
+.forge .search {
+  margin: 14px 14px 8px;
+  padding: 8px 10px;
+  background: #f4f6f9;
+  border-radius: 7px;
+  color: var(--faint);
+}
+.forge .search input {
+  width: 100%;
+  min-width: 0;
+}
+.forge .scroll {
+  padding: 4px 10px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.forge .scroll button {
+  justify-content: flex-start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.forge .root,
+.forge .group {
+  width: 100%;
+  font-weight: 600;
+  height: 36px;
+}
+.forge .root svg,
+.forge h3 svg {
+  color: var(--blue);
+}
+.forge .group {
+  padding-left: 12px;
+  margin-top: 3px;
+}
+.forge .row {
+  padding-left: 26px;
+  color: #44526a;
+  border-radius: 6px;
+  gap: 0;
+}
+.forge .row svg {
+  width: 15px;
+  height: 15px;
+  opacity: 0.73;
+}
+.forge .row button:first-child {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+}
+.forge .row span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.forge .row button:last-child {
+  opacity: 0.68;
+}
+.forge .muted {
+  opacity: 0.5;
+}
+.forge .restore {
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  padding: 13px;
+  color: var(--faint);
+}
+.forge .stage {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse, #fafcfe, #e8edf3);
+}
+.forge .stage:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(#a3b0c655 0.85px, transparent 1px);
+  background-size: 20px 20px;
+}
+.forge .viewport {
+  filter: drop-shadow(0 14px 10px #1b365021);
+}
+.forge .viewport,
+.forge .overlay,
+.forge .loading {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.forge canvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+.forge canvas:active {
+  cursor: grabbing;
+}
+.forge .cross canvas {
+  cursor: crosshair;
+}
+.forge .loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: #eef2f8;
+  z-index: 2;
+}
+.forge .overlay,
+.forge .tag,
+.forge .axis,
+.forge .hint {
+  pointer-events: none;
+}
+.forge .tag {
+  position: absolute;
+  background: var(--blue);
+  color: white;
+  font-size: 12px;
+  transform: translate(-50%, calc(-100% - 9px));
+  max-width: 175px;
+  overflow-wrap: anywhere;
+  border-radius: 5px;
+  padding: 3px 8px;
+}
+.forge .axis {
+  position: absolute;
+  width: 78px;
+  bottom: 21px;
+  left: 24px;
+}
+.forge .viewcube {
+  position: absolute;
+  right: 42px;
+  top: 48px;
+  transform-style: preserve-3d;
+  width: 44px;
+  height: 44px;
+}
+.forge .viewcube button {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  border: 1px solid #99a9c0;
+  border-radius: 3px;
+  font-size: 10px;
+  color: #425570;
+  backface-visibility: hidden;
+}
+.forge .viewcube button:nth-child(even) {
+  background: #dee6f1;
+}
+.forge .viewcube button:hover {
+  background: #bed5ff;
+  color: #12338a;
+}
+@media (max-width: 1120px) {
+  .forge .viewcube {
+    display: none;
+  }
+}
+.forge .toolbar,
+.forge .bottom,
+.forge .secondary > div,
+.forge .labtitle {
+  background: #fffffffa;
+  border: 1px solid #d9e0ea;
+  box-shadow:
+    0 4px 15px #283a5510,
+    0 1px 3px #283a5508;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 11px;
+}
+.forge .toolbar,
+.forge .bottom,
+.forge .hint,
+.forge .secondary,
+.forge .labtitle {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.forge .toolbar,
+.forge .labtitle {
+  top: 22px;
+}
+.forge .toolbar button,
+.forge .bottom button,
+.forge .bottom select {
+  padding: 8px 12px;
+  gap: 6px;
+}
+.forge .labtitle {
+  padding: 10px 16px;
+  gap: 9px;
+}
+.forge .bottom {
+  bottom: 21px;
+}
+.forge .hint {
+  bottom: 81px;
+  color: #53627a;
+  font-size: 12px;
+  text-shadow: 0 1px white;
+  background: #f4f7fbd9;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+.forge .hint svg {
+  width: 14px;
+  height: 14px;
+}
+.forge .secondary {
+  top: 78px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.forge .secondary > div {
+  padding: 4px 8px;
+  gap: 7px;
+}
+.forge .secondary button {
+  padding: 5px 8px;
+}
+.forge .secondary input[type='range'] {
+  width: 122px;
+}
+.forge section {
+  padding: 20px 18px;
+  border-bottom: 1px solid var(--edge);
+}
+.forge h3 {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+.forge .modelid {
+  color: var(--blue);
+  font:
+    600 11px/1.4 Consolas,
+    monospace;
+  letter-spacing: 1px;
+  margin-bottom: 5px;
+}
+.forge label {
+  font-size: 13px;
+  justify-content: space-between;
+  gap: 8px;
+  color: #465773;
+  min-height: 30px;
+}
+.forge b {
+  font:
+    500 13px Consolas,
+    monospace;
+  color: var(--ink);
+  margin-left: auto;
+}
+.forge p {
+  font-size: 12px;
+  color: var(--faint);
+  margin: 8px 0 0;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.forge .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 12px;
+}
+.forge .primary,
+.forge .outline {
+  outline-style: none;
+  width: 100%;
+  border: 1px solid #d5ddec;
+  font-size: 12px;
+  min-height: 34px;
+  gap: 5px;
+}
+.forge .primary {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+}
+.forge .primary:hover {
+  background: #144dcc;
+}
+.forge .record {
+  justify-content: space-between;
+  font-size: 12px;
+}
+.forge .record button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.forge input {
+  accent-color: var(--blue);
+}
+.forge input[type='checkbox'] {
+  cursor: pointer;
+  width: 15px;
+  height: 15px;
+}
+.forge input[type='range'] {
+  display: block;
+  width: 100%;
+  cursor: pointer;
+  height: 14px;
+}
+.forge fieldset {
+  margin: 15px 0;
+}
+.forge table {
+  font:
+    11px/2 Consolas,
+    monospace;
+  width: 100%;
+  text-align: right;
+  margin: 12px 0;
+}
+.forge footer {
+  color: #536078;
+  font-size: 12px;
+  border-top: 1px solid var(--edge);
+  gap: 21px;
+  padding: 0 18px;
+  font-variant-numeric: tabular-nums;
+}
+.forge i {
+  display: inline-block;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  background: #10ac77;
+  margin-right: 7px;
+}
+.forge .mobile,
+.forge .shade {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .forge .toolbar button,
+  .forge .bottom button {
+    padding: 8px;
+  }
+  .forge .axis {
+    width: 54px;
+    left: 10px;
+  }
+}
+@media (max-width: 960px) {
+  .forge .work,
+  .forge .work.lab {
+    display: block;
+  }
+  .forge .stage {
+    width: 100%;
+    height: 100%;
+  }
+  .forge aside {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: min(305px, 88vw);
+    display: none;
+  }
+  .forge aside.tree {
+    display: none;
+  }
+  .forge aside.shown {
+    display: block;
+  }
+  .forge .tree.shown {
+    display: flex;
+  }
+  .forge .shade {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: #17223440;
+    z-index: 2;
+  }
+  .forge .properties {
+    right: 0;
+  }
+  .forge .mobile {
+    display: flex;
+  }
+  .forge h2 .mobile {
+    margin-left: auto;
+  }
+  .forge header {
+    gap: 6px;
+    padding: 0 10px;
+  }
+  .forge nav {
+    margin-left: 8px;
+    padding-left: 10px;
+  }
+}
+@media (max-width: 680px) {
+  .forge {
+    grid-template-rows: 50px 1fr 30px;
+    font-size: 12px;
+  }
+  .forge .open span,
+  .forge .fullscreen,
+  .forge .brand svg,
+  .forge .pick,
+  .forge nav button svg {
+    display: none;
+  }
+  .forge .brand {
+    font-size: 16px;
+  }
+  .forge header {
+    gap: 4px;
+    padding: 0 5px;
+  }
+  .forge nav {
+    padding: 0;
+    border: 0;
+    gap: 1px;
+    margin-left: 4px;
+  }
+  .forge nav button,
+  .forge .open {
+    padding: 6px;
+  }
+  .forge .toolbar {
+    top: 10px;
+    gap: 1px;
+    max-width: 98vw;
+  }
+  .forge .toolbar button {
+    padding: 4px clamp(4px, 1.6vw, 10px);
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11px;
+  }
+  .forge .toolbar .mobile {
+    padding: 7px;
+  }
+  .forge .bottom {
+    bottom: 15px;
+  }
+  .forge .bottom button,
+  .forge .bottom select {
+    padding: 6px;
+  }
+  .forge .secondary {
+    top: 74px;
+  }
+  .forge .hint {
+    bottom: 68px;
+    font-size: 11px;
+  }
+  .forge .axis {
+    bottom: 92px;
+  }
+  .forge footer {
+    gap: 9px;
+    padding: 0 8px;
+    font-size: 10px;
+  }
+  .forge footer .status {
+    display: none;
+  }
+}
+@media (max-height: 570px) {
+  .forge .hint,
+  .forge .axis {
+    display: none;
+  }
+  .forge .toolbar,
+  .forge .labtitle {
+    top: 4px;
+  }
+  .forge .bottom {
+    bottom: 4px;
+  }
+  .forge .secondary {
+    top: 60px;
+  }
+}

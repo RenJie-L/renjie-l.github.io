@@ -1,0 +1,1006 @@
+<script setup lang="ts">
+import {
+  computed,
+  onMounted,
+  onBeforeUnmount,
+  ref,
+  watch,
+  shallowRef,
+  nextTick,
+} from 'vue';
+import { createPinia } from 'pinia';
+import { Vector3 } from 'three';
+import {
+  ArrowLeft,
+  Box,
+  Boxes,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Scan,
+  Activity,
+  FolderOpen,
+  MousePointer2,
+  Slice,
+  Ruler,
+  MessageSquarePlus,
+  Layers,
+  Focus,
+  RotateCcw,
+  Maximize,
+  Minimize,
+  Search,
+  PanelLeft,
+  PanelRight,
+  Trash2,
+  X,
+  Play,
+  Bookmark,
+  FlipHorizontal2,
+  Mouse,
+  Expand,
+  Check,
+  SlidersHorizontal,
+  Axis3D,
+  Blend,
+} from '@lucide/vue';
+import {
+  Viewer,
+  type Part,
+  type Stats,
+  type Hit,
+  type View,
+} from '../../scripts/forge3d/Viewer';
+import {
+  axes,
+  measure,
+  formatMeasure,
+  type Mode,
+} from '../../scripts/forge3d/geometry';
+import {
+  useWorkspace,
+  toggle,
+  type Mark,
+} from '../../scripts/forge3d/workspace';
+import LabPanel from './LabPanel.vue';
+import './forge.css';
+
+const props = defineProps<{ english?: boolean }>();
+const t = (cn: string, en: string) => (props.english ? en : cn);
+const w = useWorkspace(createPinia());
+const s = computed(() => w.settings);
+const host = ref<HTMLElement>();
+const input = ref<HTMLInputElement>();
+const viewer = shallowRef<Viewer>();
+const parts = shallowRef<Part[]>([]);
+const loading = ref(true),
+  failed = ref(false),
+  busy = ref(false),
+  full = ref(false);
+const filename = ref(''),
+  query = ref(''),
+  panel = ref(''),
+  path = ref(''),
+  message = ref('');
+const collapsed = ref<string[]>(['C', 'D', 'E']);
+const stats = ref<Stats>({ calls: 0, triangles: 0, fps: 0, pick: 0 });
+const bookmark = ref<ReturnType<Viewer['bookmark']>>();
+const note = ref('');
+const touch = matchMedia('(pointer:coarse)').matches;
+const name = computed(
+  () => filename.value || t('七缸星形发动机', 'Seven-cylinder radial'),
+);
+const groupNames: Record<string, string> = {
+  A: t('核心总成', 'Core assembly'),
+  B: t('气缸组', 'Barrels'),
+  C: t('缸盖与推杆', 'Cylinder heads'),
+  D: t('进排气系统', 'Manifolds'),
+  E: t('活塞与连杆', 'Piston assemblies'),
+  M: t('网格', 'Meshes'),
+};
+const groups = computed(() =>
+  Object.keys(groupNames)
+    .map((id) => ({
+      id,
+      name: groupNames[id],
+      items: parts.value.filter(
+        (p) =>
+          p.group === id &&
+          (p.id + p.name + groupNames[id])
+            .toLowerCase()
+            .includes(query.value.trim().toLowerCase()),
+      ),
+    }))
+    .filter((g) => g.items.length),
+);
+const selected = computed(() =>
+  parts.value.filter((p) => s.value.selected.includes(p.id)),
+);
+const active = computed(() => selected.value.at(-1));
+const modes: [Mode, string][] = [
+  ['distance', t('两点距离', 'Distance')],
+  ['angle', t('三点夹角', 'Angle')],
+  ['height', t('点到平面', 'Point to plane')],
+  ['area', t('多边形面积', 'Polygon area')],
+];
+const measuring = computed(() => !['select', 'note'].includes(w.mode));
+const views: [View, string][] = [
+  ['iso', t('轴测', 'ISO')],
+  ['front', t('正视', 'Front')],
+  ['top', t('俯视', 'Top')],
+  ['right', t('右视', 'Right')],
+  ['back', t('后视', 'Back')],
+  ['bottom', t('仰视', 'Bottom')],
+  ['left', t('左视', 'Left')],
+];
+const hints = computed(
+  () =>
+    ({
+      distance: t('依次点击两个表面点', 'Pick two surface points'),
+      angle: t(
+        '依次点击三点，第二点为顶点',
+        'Pick three points, vertex second',
+      ),
+      height: t('先选参考面，再选目标点', 'Pick a plane, then a point'),
+      area: t('沿同一平面依次取点', 'Pick coplanar points in order'),
+      note: t('输入文字后点击模型', 'Enter a note and pick a point'),
+      select: touch
+        ? t('单指旋转 · 双指缩放或平移', 'Drag to rotate · Pinch to zoom')
+        : t(
+            '拖动旋转 · 滚轮缩放 · 右键平移',
+            'Drag to orbit · Scroll to zoom · Right drag to pan',
+          ),
+    })[w.mode],
+);
+let timer = 0,
+  animation = 0,
+  alive = true;
+function notify(msg: string) {
+  message.value = msg;
+  clearTimeout(timer);
+  timer = window.setTimeout(() => (message.value = ''), 3200);
+}
+function choose(id: string, multi = false, focus = false) {
+  w.select(id, multi);
+  if (id) {
+    collapsed.value = collapsed.value.filter((k) => k !== id[0]);
+    if (focus) viewer.value?.fit('iso', id);
+    nextTick(() => {
+      const item = document.getElementById('part-' + id);
+      item?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    });
+  }
+}
+function changeMode(mode: Mode) {
+  w.tool(mode);
+  panel.value = '';
+}
+function complete() {
+  const pts = w.pending;
+  if (w.mode === 'area' && pts.length < 3) return;
+  const mark = {
+    mode: w.mode,
+    hits: pts,
+    note: w.mode === 'note' ? note.value.trim() : undefined,
+  };
+  if (!mark.note && !Number.isFinite(read(mark))) {
+    notify(t('请选择不同的点', 'Choose distinct points'));
+    w.pending = [];
+    return;
+  }
+  w.marks.push(mark);
+  w.pending = [];
+  note.value = '';
+}
+function hit(h: Hit | null, multi: boolean, focus: boolean) {
+  if (w.mode === 'select') {
+    choose(h?.id ?? '', multi, focus);
+    return;
+  }
+  if (!h) return;
+  if (w.mode === 'note' && !note.value.trim()) {
+    notify(t('请先输入标注文字', 'Enter a note first'));
+    return;
+  }
+  w.pending.push(h);
+  if (
+    w.mode !== 'area' &&
+    w.pending.length === (w.mode === 'angle' ? 3 : w.mode === 'note' ? 1 : 2)
+  )
+    complete();
+}
+function read(mark: Mark) {
+  return measure(
+    mark.mode,
+    mark.hits.map((h) => viewer.value!.toWorld(h)),
+    new Vector3(...mark.hits[0].normal),
+  );
+}
+function label(mark: Mark) {
+  return mark.note || formatMeasure(mark.mode, read(mark));
+}
+const marks = ref<
+  { label: string; coords: number[][]; line: string; x: number; y: number }[]
+>([]);
+const compass = ref<number[][]>([]);
+const cube = computed(() => {
+  const [x, y, z] = compass.value;
+  if (!z) return '';
+  // Convert the view rotation from Y-up to CSS Y-down coordinates.
+  return (
+    'matrix3d(' +
+    [
+      x[0],
+      -x[1],
+      x[2],
+      0,
+      -y[0],
+      y[1],
+      -y[2],
+      0,
+      z[0],
+      -z[1],
+      z[2],
+      0,
+      0,
+      0,
+      0,
+      1,
+    ].join(',') +
+    ')'
+  );
+});
+const faceTransforms = [
+  'rotateY(0deg)',
+  'rotateX(90deg)',
+  'rotateY(90deg)',
+  'rotateY(180deg)',
+  'rotateX(-90deg)',
+  'rotateY(-90deg)',
+];
+function overlay() {
+  const v = viewer.value;
+  if (!v || w.lab) return;
+  const dirs = axes.map((a) => v.axisVector(a));
+  if (
+    dirs.some(
+      (p, i) =>
+        p[0] !== compass.value[i]?.[0] || p[1] !== compass.value[i]?.[1],
+    )
+  )
+    compass.value = dirs;
+  if (!w.marks.length && !w.pending.length && !marks.value.length) return;
+  const entries = [...w.marks];
+  if (w.pending.length) entries.push({ mode: w.mode, hits: w.pending });
+  const next = entries.flatMap((m, i) => {
+    const p = m.hits.map((h) => v.project(h.point, h.id));
+    if (p.some((x) => !x)) return [];
+    const coords = p as number[][];
+    if (m.mode === 'height' && m.hits.length === 2) {
+      const [a, b] = m.hits;
+      const normal = new Vector3(...a.normal);
+      const pt = v.toWorld(b);
+      pt.addScaledVector(normal, -pt.clone().sub(v.toWorld(a)).dot(normal));
+      const screen = v.projectWorld(pt);
+      if (screen) coords[0] = screen;
+    }
+    const line = (m.mode === 'area' ? [...coords, coords[0]] : coords)
+      .map((c) => c.join(','))
+      .join(' ');
+    const [x, y] = coords.at(-1)!;
+    return [
+      { label: i === w.marks.length ? '' : label(m), coords, line, x, y },
+    ];
+  });
+  if (JSON.stringify(marks.value) !== JSON.stringify(next)) marks.value = next;
+}
+function sync() {
+  const v = viewer.value;
+  if (!v || !parts.value.length) return;
+  v.snap = w.snap;
+  v.bvh = w.bvh;
+  path.value = v.update(s.value);
+}
+watch([s, () => w.snap, () => w.bvh], sync, { deep: true });
+watch(
+  () => w.ortho,
+  (on) => viewer.value?.projection(on),
+);
+watch(
+  () => w.lab,
+  (on) => {
+    stop();
+    changeMode('select');
+    viewer.value?.showLab(on);
+    sync();
+    panel.value = on ? 'right' : '';
+  },
+);
+watch(
+  () => w.marks,
+  (items) => {
+    if (!filename.value && !loading.value)
+      try {
+        localStorage.setItem('forge-r7-1', JSON.stringify(items));
+      } catch {
+        notify(t('无法保存到浏览器', 'Local storage unavailable'));
+      }
+  },
+  { deep: true },
+);
+function stop() {
+  cancelAnimationFrame(animation);
+}
+function explode(target: number) {
+  stop();
+  const start = performance.now(),
+    base = s.value.explode;
+  const tick = (now: number) => {
+    const x = Math.min(1, (now - start) / 700);
+    s.value.explode = base + (target - base) * x * x * (3 - 2 * x);
+    if (x < 1) animation = requestAnimationFrame(tick);
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches)
+    s.value.explode = target;
+  else animation = requestAnimationFrame(tick);
+  viewer.value?.frameExplosion(target);
+}
+function reset() {
+  stop();
+  const saved = w.marks;
+  w.$reset();
+  w.marks = saved;
+  query.value = '';
+  panel.value = '';
+  viewer.value?.projection(false);
+  sync();
+  viewer.value?.fit('iso', undefined, false);
+}
+async function load(file?: File) {
+  loading.value = true;
+  failed.value = false;
+  try {
+    const v = viewer.value!;
+    const list = await v.load(!!props.english, file);
+    if (!alive) return;
+    filename.value = file?.name || '';
+    parts.value = list;
+    bookmark.value = undefined;
+    reset();
+    w.marks = [];
+    if (!file)
+      try {
+        const saved = JSON.parse(
+          localStorage.getItem('forge-r7-1') || '[]',
+        ) as Mark[];
+        w.marks = saved.filter(
+          (m) =>
+            m.hits.length &&
+            m.hits.every(
+              (h) =>
+                list.some((p) => p.id === h.id) &&
+                h.point.length === 3 &&
+                h.normal.length === 3,
+            ),
+        );
+      } catch {
+        w.marks = [];
+      }
+    sync();
+  } catch (e) {
+    console.error(e);
+    if (parts.value.length)
+      notify(
+        t(
+          '无法读取，请使用资源内嵌的静态 GLB',
+          'Use a static GLB with embedded assets',
+        ),
+      );
+    else failed.value = true;
+  } finally {
+    loading.value = false;
+    if (input.value) input.value.value = '';
+  }
+}
+function retry() {
+  window.location.reload();
+}
+function fullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else
+    document.documentElement
+      .requestFullscreen()
+      ?.catch(() => notify(t('浏览器不支持全屏', 'Fullscreen unavailable')));
+}
+function changed() {
+  full.value = !!document.fullscreenElement;
+}
+function key(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    panel.value = '';
+    changeMode('select');
+  }
+}
+onMounted(async () => {
+  try {
+    const v = (viewer.value = new Viewer(host.value!));
+    v.onHit = hit;
+    v.onStats = (x) => (stats.value = x);
+    v.onRender = overlay;
+    document.addEventListener('fullscreenchange', changed);
+    document.addEventListener('keydown', key);
+    await load();
+  } catch (e) {
+    console.error(e);
+    loading.value = false;
+    failed.value = true;
+  }
+});
+onBeforeUnmount(() => {
+  alive = false;
+  stop();
+  clearTimeout(timer);
+  document.removeEventListener('fullscreenchange', changed);
+  document.removeEventListener('keydown', key);
+  viewer.value?.dispose();
+});
+</script>
+<template>
+  <div class="forge">
+    <header>
+      <a
+        class="back"
+        :href="english ? '/en/projects/' : '/projects/'"
+        :title="t('返回项目', 'Projects')"
+        ><ArrowLeft
+      /></a>
+      <div class="brand"><Boxes />Forge<span>3D</span></div>
+      <nav>
+        <button :class="{ on: !w.lab }" :disabled="busy" @click="w.lab = false">
+          <Box />{{ t('装配查看', 'Assembly') }}</button
+        ><button
+          :class="{ on: w.lab }"
+          :disabled="loading || failed"
+          @click="w.lab = true"
+        >
+          <Activity />{{ t('性能实验室', 'Lab') }}
+        </button>
+      </nav>
+      <div class="grow"></div>
+      <button
+        v-if="!w.lab"
+        class="open"
+        :title="t('在本地打开静态 GLB', 'Open static GLB locally')"
+        :disabled="loading || failed"
+        @click="input?.click()"
+      >
+        <FolderOpen /><span>{{ t('打开 GLB', 'Open GLB') }}</span>
+      </button>
+      <input
+        type="file"
+        ref="input"
+        hidden
+        accept=".glb"
+        @change="input?.files?.[0] && load(input.files[0])"
+      />
+      <a
+        class="lang"
+        :href="english ? '/experiments/forge3d/' : '/en/experiments/forge3d/'"
+        >{{ english ? '中' : 'EN' }}</a
+      >
+      <button
+        v-if="!!host?.requestFullscreen"
+        class="fullscreen"
+        :title="t('全屏', 'Fullscreen')"
+        @click="fullscreen"
+      >
+        <Minimize v-if="full" /><Maximize v-else />
+      </button>
+    </header>
+    <div class="work" :class="{ lab: w.lab }">
+      <div class="shade" v-if="panel" @click="panel = ''"></div>
+      <aside v-if="!w.lab" class="tree" :class="{ shown: panel === 'left' }">
+        <h2>
+          <Layers />{{ t('模型结构', 'Model tree')
+          }}<small>{{ parts.length }}</small
+          ><button class="mobile" @click="panel = ''"><X /></button>
+        </h2>
+        <div class="search">
+          <Search /><input
+            v-model="query"
+            :placeholder="t('搜索构件或编号', 'Find part or ID')"
+          />
+        </div>
+        <div class="scroll">
+          <button
+            class="root"
+            @click="
+              choose('');
+              viewer?.fit();
+            "
+          >
+            <Boxes />{{ name }}
+          </button>
+          <template v-for="g in groups" :key="g.id">
+            <button class="group" @click="collapsed = toggle(collapsed, g.id)">
+              <ChevronRight
+                v-if="collapsed.includes(g.id) && !query"
+              /><ChevronDown v-else />{{ g.name
+              }}<small>{{ g.items.length }}</small>
+            </button>
+            <template v-if="!collapsed.includes(g.id) || query">
+              <div
+                class="row"
+                v-for="p in g.items"
+                :key="p.id"
+                :id="'part-' + p.id"
+                :class="{
+                  chosen: s.selected.includes(p.id),
+                  muted: s.hidden.includes(p.id),
+                }"
+              >
+                <button
+                  @click="
+                    choose(
+                      p.id,
+                      $event.ctrlKey || $event.shiftKey || $event.metaKey,
+                    )
+                  "
+                  @dblclick="viewer?.fit('iso', p.id)"
+                  :title="p.name"
+                >
+                  <Box /> <span>{{ p.name }}</span>
+                </button>
+                <button
+                  :title="t('切换可见性', 'Visibility')"
+                  @click="s.hidden = toggle(s.hidden, p.id)"
+                >
+                  <EyeOff v-if="s.hidden.includes(p.id)" /><Eye v-else />
+                </button>
+              </div>
+            </template>
+          </template>
+          <p v-if="!groups.length">
+            {{ t('没有匹配的构件', 'No matching parts') }}
+          </p>
+        </div>
+        <button
+          class="restore"
+          @click="
+            s.hidden = [];
+            s.ghost = [];
+            query = '';
+          "
+        >
+          <Eye />{{ t('显示全部', 'Show all') }}
+          {{ s.hidden.length ? '(' + s.hidden.length + ')' : '' }}
+        </button>
+        <button v-if="filename" class="restore" @click="load()">
+          <RotateCcw />{{ t('返回示例模型', 'Load example') }}
+        </button>
+      </aside>
+      <div class="stage">
+        <div
+          class="viewport"
+          ref="host"
+          :class="{ cross: w.mode !== 'select' }"
+        ></div>
+        <template v-if="!w.lab">
+          <svg class="overlay" v-if="marks.length">
+            <g v-for="(m, i) in marks" :key="i">
+              <polyline
+                :points="m.line"
+                fill="none"
+                stroke="#2655ef"
+                stroke-width="2"
+              />
+              <circle
+                v-for="(p, j) in m.coords"
+                :key="j"
+                :cx="p[0]"
+                :cy="p[1]"
+                r="4"
+                fill="#2655ef"
+                stroke="white"
+                stroke-width="2"
+              />
+            </g>
+          </svg>
+          <template v-for="(m, i) in marks" :key="i"
+            ><span
+              v-if="m.label"
+              class="tag"
+              :style="{ left: m.x + 'px', top: m.y + 'px' }"
+              >{{ m.label }}</span
+            ></template
+          >
+          <div class="toolbar">
+            <button
+              class="mobile"
+              :title="t('模型结构', 'Tree')"
+              @click="panel = 'left'"
+            >
+              <PanelLeft />
+            </button>
+            <button
+              :class="{ active: w.mode === 'select' }"
+              @click="changeMode('select')"
+            >
+              <MousePointer2 />{{ t('选择', 'Select') }}
+            </button>
+            <button
+              :class="{ active: measuring }"
+              @click="changeMode(measuring ? 'select' : 'distance')"
+            >
+              <Ruler />{{ t('测量', 'Measure') }}
+            </button>
+            <button :class="{ active: s.cut }" @click="s.cut = !s.cut">
+              <Slice />{{ t('剖切', 'Section') }}
+            </button>
+            <button
+              :class="{ active: w.mode === 'note' }"
+              @click="changeMode(w.mode === 'note' ? 'select' : 'note')"
+            >
+              <MessageSquarePlus />{{ t('标注', 'Note') }}
+            </button>
+            <button
+              :class="{ active: s.explode > 0 }"
+              @click="explode(s.explode ? 0 : 1)"
+            >
+              <Expand />{{ t('爆炸', 'Explode') }}
+            </button>
+            <button
+              class="mobile"
+              :title="t('属性', 'Inspector')"
+              @click="panel = 'right'"
+            >
+              <PanelRight />
+            </button>
+          </div>
+          <div class="secondary" v-if="w.mode !== 'select' || s.cut">
+            <div v-if="measuring">
+              <select v-model="w.mode" @change="w.pending = []">
+                <option v-for="[k, n] in modes" :key="k" :value="k">
+                  {{ n }}
+                </option>
+              </select>
+              <label
+                ><input type="checkbox" v-model="w.snap" />{{
+                  t('吸附', 'Snap')
+                }}</label
+              >
+              <button
+                v-if="w.mode === 'area'"
+                :disabled="w.pending.length < 3"
+                @click="complete"
+              >
+                <Check />{{ t('完成', 'Finish') }}
+              </button>
+              <button
+                @click="
+                  w.pending.length ? (w.pending = []) : changeMode('select')
+                "
+              >
+                <X />
+              </button>
+            </div>
+            <div v-if="w.mode === 'note'">
+              <input
+                v-model="note"
+                maxlength="42"
+                :placeholder="t('输入标注内容', 'Enter a note')"
+              /><button @click="changeMode('select')"><X /></button>
+            </div>
+            <div v-if="s.cut && !s.boxCut">
+              <button
+                v-for="axis in axes"
+                :key="axis"
+                @click="s.axis = axis"
+                :class="{ active: s.axis === axis }"
+              >
+                {{ axis.toUpperCase() }}
+              </button>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step=".005"
+                v-model.number="s.position"
+                :aria-label="t('剖切位置', 'Section offset')"
+              />
+              <button :title="t('反转', 'Flip')" @click="s.flip = !s.flip">
+                <FlipHorizontal2 />
+              </button>
+              <button @click="s.cut = false"><X /></button>
+            </div>
+          </div>
+          <div class="viewcube" :style="{ transform: cube }">
+            <button
+              v-for="([id, text], i) in views.slice(1)"
+              :key="id"
+              :style="{ transform: faceTransforms[i] + ' translateZ(22px)' }"
+              @click="viewer?.fit(id)"
+            >
+              {{ text }}
+            </button>
+          </div>
+          <svg class="axis" viewBox="0 0 82 82">
+            <g
+              v-for="(d, i) in compass"
+              :key="i"
+              :style="{ color: ['#e04c41', '#179563', '#3467df'][i] }"
+            >
+              <line
+                x1="41"
+                y1="41"
+                :x2="41 + d[0] * 28"
+                :y2="41 - d[1] * 28"
+                stroke="currentColor"
+                stroke-width="2"
+              />
+              <circle
+                :cx="41 + d[0] * 28"
+                :cy="41 - d[1] * 28"
+                r="8"
+                fill="currentColor"
+              />
+              <text
+                :x="41 + d[0] * 28"
+                :y="44 - d[1] * 28"
+                fill="white"
+                text-anchor="middle"
+                font-size="9"
+              >
+                {{ axes[i].toUpperCase() }}
+              </text>
+            </g>
+          </svg>
+        </template>
+        <div v-if="w.lab" class="labtitle">
+          <Activity />{{ t('螺栓阵列', 'Fastener array')
+          }}<button class="mobile" @click="panel = 'right'">
+            <SlidersHorizontal />
+          </button>
+        </div>
+        <div v-if="loading || failed" class="loading">
+          <Boxes />{{
+            loading
+              ? t('正在加载模型…', 'Loading assembly…')
+              : t(
+                  '加载失败，请检查网络及 WebGL 2 支持',
+                  'Check your connection and WebGL 2 support',
+                )
+          }}<button v-if="failed" @click="retry()">
+            {{ t('重试', 'Retry') }}
+          </button>
+        </div>
+        <div class="hint" v-if="!loading && !failed && !w.lab">
+          <Mouse />{{ message || hints
+          }}<span v-if="w.pending.length"> · {{ w.pending.length }}</span>
+        </div>
+        <div class="bottom" v-if="!busy">
+          <button :title="t('适应窗口', 'Fit')" @click="viewer?.fit()">
+            <Scan />
+          </button>
+          <button @click="w.ortho = !w.ortho" :class="{ active: w.ortho }">
+            <Axis3D />{{
+              w.ortho ? t('正交', 'Ortho') : t('透视', 'Perspective')
+            }}
+          </button>
+          <select
+            @change="
+              viewer?.fit(($event.target as HTMLSelectElement).value as View);
+              ($event.target as HTMLSelectElement).selectedIndex = 0;
+            "
+            :aria-label="t('选择视角', 'View')"
+          >
+            <option disabled selected>{{ t('视角', 'View') }}</option>
+            <option v-for="[k, n] in views" :key="k" :value="k">{{ n }}</option>
+          </select>
+          <button
+            v-if="!w.lab"
+            :title="t('保存当前视角', 'Save camera')"
+            @click="
+              bookmark = viewer?.bookmark();
+              notify(t('视角已保存', 'View saved'));
+            "
+          >
+            <Bookmark />
+          </button>
+          <button v-if="bookmark && !w.lab" @click="viewer?.restore(bookmark)">
+            {{ t('恢复', 'Recall') }}
+          </button>
+          <button v-if="!w.lab" @click="reset" :title="t('重置场景', 'Reset')">
+            <RotateCcw />
+          </button>
+        </div>
+      </div>
+      <aside class="properties" :class="{ shown: panel === 'right' }">
+        <h2>
+          <SlidersHorizontal />{{
+            w.lab ? t('实验参数', 'Lab settings') : t('属性面板', 'Inspector')
+          }}<button class="mobile" @click="panel = ''"><X /></button>
+        </h2>
+        <LabPanel
+          v-if="w.lab && viewer"
+          :viewer="viewer"
+          :english="!!english"
+          @busy="busy = $event"
+        />
+        <template v-else>
+          <section>
+            <div class="modelid">
+              {{ active?.id || (filename ? 'GLB' : 'R7  /  GLB') }}
+            </div>
+            <h3>{{ active?.name || name }}</h3>
+            <label
+              >{{ t('构件', 'Parts')
+              }}<b>{{ selected.length || parts.length }}</b></label
+            >
+            <label
+              >{{ t('三角面', 'Triangles')
+              }}<b>{{
+                (selected.length ? selected : parts)
+                  .reduce((a, b) => a + b.triangles, 0)
+                  .toLocaleString()
+              }}</b></label
+            >
+            <template v-if="active">
+              <label v-for="(n, i) in active.size" :key="i"
+                >{{ axes[i].toUpperCase() }}<b>{{ n.toFixed(1) }} mm</b></label
+              >
+              <p>{{ active.materials.join(' · ') }}</p>
+              <div class="pair">
+                <button
+                  class="outline"
+                  @click="
+                    viewer?.fit('iso', active.id);
+                    panel = '';
+                  "
+                >
+                  <Focus />{{ t('聚焦', 'Focus') }}
+                </button>
+                <button
+                  class="outline"
+                  @click="
+                    s.hidden = s.hidden.length
+                      ? []
+                      : parts
+                          .filter((p) => !s.selected.includes(p.id))
+                          .map((p) => p.id)
+                  "
+                >
+                  <Box />{{
+                    s.hidden.length
+                      ? t('还原', 'Show all')
+                      : t('隔离', 'Isolate')
+                  }}
+                </button>
+                <button
+                  class="outline"
+                  @click="s.ghost = toggle(s.ghost, active.id)"
+                >
+                  <Blend />{{ t('透明', 'Ghost') }}
+                </button>
+                <button class="outline" @click="choose('')">
+                  <X />{{ t('取消', 'Clear') }}
+                </button>
+              </div>
+            </template>
+            <p v-else>
+              {{
+                t(
+                  '点击零件查看尺寸与材质，双击聚焦。按 Shift 可多选。',
+                  'Click to inspect, double-click to focus. Shift-click to select multiple parts.',
+                )
+              }}
+            </p>
+          </section>
+          <section>
+            <h3>
+              <Expand />{{ t('爆炸视图', 'Exploded view')
+              }}<b>{{ Math.round(s.explode * 100) }}%</b>
+            </h3>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step=".01"
+              v-model.number="s.explode"
+              @pointerdown="stop"
+              @change="viewer?.frameExplosion(s.explode)"
+              :aria-label="t('爆炸系数', 'Explode')"
+            />
+            <div class="pair">
+              <button class="outline" @click="explode(0)">
+                <RotateCcw />{{ t('装配', 'Assemble') }}</button
+              ><button class="primary" @click="explode(1)">
+                <Play />{{ t('拆解', 'Explode') }}
+              </button>
+            </div>
+          </section>
+          <section v-if="s.cut">
+            <h3><Slice />{{ t('剖切分析', 'Section analysis') }}</h3>
+            <label
+              >{{ t('包围盒剖切', 'Clip box')
+              }}<input type="checkbox" v-model="s.boxCut"
+            /></label>
+            <template v-if="s.boxCut">
+              <label v-for="(a, i) in axes" :key="a"
+                >{{ a.toUpperCase()
+                }}<input
+                  type="range"
+                  min=".01"
+                  max="1"
+                  step=".01"
+                  v-model.number="s.extents[i]"
+              /></label>
+            </template>
+            <template v-else>
+              <label
+                >{{ t('截面填充', 'Hatched cap')
+                }}<input type="checkbox" v-model="s.fill"
+              /></label>
+              <svg v-if="path" viewBox="0 0 220 150">
+                <path :d="path" stroke="#c75b18" stroke-width="1" fill="none" />
+              </svg>
+              <p v-else>
+                {{ t('当前平面无交线', 'No intersections') }}
+              </p></template
+            >
+          </section>
+          <section>
+            <h3>
+              <Ruler />{{ t('测量与标注', 'Measurements')
+              }}<small>{{ w.marks.length }}</small>
+            </h3>
+            <p v-if="!w.marks.length">
+              {{
+                t(
+                  '使用上方工具在模型表面取点。',
+                  'Pick points using the tools above.',
+                )
+              }}
+            </p>
+            <div v-for="(m, i) in w.marks" :key="i" class="record">
+              <button
+                @click="
+                  viewer?.fit('iso', m.hits[0].id);
+                  panel = '';
+                "
+              >
+                {{ label(m) }}</button
+              ><button
+                @click="w.marks.splice(i, 1)"
+                :title="t('删除', 'Remove')"
+              >
+                <Trash2 />
+              </button>
+            </div>
+          </section>
+          <section>
+            <label
+              >BVH {{ t('拾取加速', 'picking')
+              }}<input v-model="w.bvh" type="checkbox"
+            /></label>
+          </section>
+        </template>
+      </aside>
+    </div>
+    <footer>
+      <span class="status"><i />WebGL 2</span><span>{{ stats.fps }} FPS</span
+      ><span>{{ stats.calls }} {{ t('次绘制', 'calls') }}</span
+      ><span
+        >{{ stats.triangles.toLocaleString() }}
+        {{ t('三角面', 'triangles') }}</span
+      ><span class="pick" v-if="!w.lab"
+        >{{ t('拾取', 'Pick') }} {{ stats.pick.toFixed(2) }} ms</span
+      >
+      <div class="grow"></div>
+      <a href="/projects/forge3d/"
+        >{{ t('技术说明', 'Case study (中文)') }} ↗</a
+      >
+    </footer>
+  </div>
+</template>

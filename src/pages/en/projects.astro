@@ -73,6 +73,43 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
       </div>
     </article>
     <article class="project-card has-cover">
+      <a class="project-cover" href="/en/experiments/forge3d/">
+        <img
+          src="/assets/forge3d/cover.webp"
+          alt="Forge3D radial engine assembly inspector"
+          loading="lazy"
+        />
+      </a>
+      <div class="project-head">
+        <div>
+          <span>2026.12 · Personal project</span>
+          <h2>Forge3D · Assembly inspector</h2>
+          <p>
+            Explore an original seven-cylinder radial engine or open a local
+            static GLB.
+          </p>
+        </div>
+        <div class="project-links">
+          <a class="project-action" href="/en/experiments/forge3d/"
+            >Open Forge3D <ArrowRight size={14} /></a
+          >
+          <a class="project-action" href="/projects/forge3d/" hreflang="zh-CN"
+            >Case study (中文) <ArrowRight size={14} /></a
+          >
+        </div>
+      </div>
+      <ul>
+        <li>Explode the assembly, isolate parts and inspect cross sections.</li>
+        <li>Pick surface points for measurements and notes.</li>
+        <li>Compare draw calls and frame times with a built-in benchmark.</li>
+      </ul>
+      <div class="technologies">
+        <span>Vue 3</span><span>Three.js</span><span>BVH</span><span
+          >Meshopt</span
+        >
+      </div>
+    </article>
+    <article class="project-card has-cover">
       <a
         class="project-cover"
         href="/projects/uav-swing-free-trajectory"
