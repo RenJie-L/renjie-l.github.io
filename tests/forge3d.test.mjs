@@ -69,6 +69,13 @@ test('optimized R7 preserves stable assembly IDs, transforms and shared meshes',
   }
 });
 test('production routes link the assembly inspector from both locales', async () => {
+  for (const asset of ['cover.webp', 'r7.glb']) {
+    const path = 'assets/forge3d/' + asset;
+    assert.deepEqual(
+      await readFile('dist/' + path),
+      await readFile('public/' + path),
+    );
+  }
   for (const prefix of ['', 'en/']) {
     const path = '/' + prefix + 'experiments/forge3d';
     for (const page of ['', 'projects/']) {

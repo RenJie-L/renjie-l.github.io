@@ -272,6 +272,7 @@ function overlay() {
     compass.value = dirs;
   if (!w.marks.length && !w.pending.length && !marks.value.length) return;
   const entries = [...w.marks];
+  const placed: { x: number; y: number }[] = [];
   if (w.pending.length) entries.push({ mode: w.mode, hits: w.pending });
   const next = entries.flatMap((m, i) => {
     const p = m.hits.map((h) => v.project(h.point, h.id));
@@ -288,7 +289,18 @@ function overlay() {
     const line = (m.mode === 'area' ? [...coords, coords[0]] : coords)
       .map((c) => c.join(','))
       .join(' ');
-    const [x, y] = coords.at(-1)!;
+    const [anchor, top] = coords.at(-1)!;
+    const x = Math.max(62, Math.min(anchor, host.value!.clientWidth - 62));
+    let y = top;
+    // Reserve a row for each label when several tools share an endpoint.
+    for (let row = 0; row <= placed.length; row++) {
+      y = top + (top > host.value!.clientHeight / 2 ? -1 : 1) * row * 30;
+      if (
+        !placed.some((p) => Math.abs(p.x - x) < 112 && Math.abs(p.y - y) < 29)
+      )
+        break;
+    }
+    placed.push({ x, y });
     return [
       { label: i === w.marks.length ? '' : label(m), coords, line, x, y },
     ];
@@ -589,6 +601,15 @@ onBeforeUnmount(() => {
         <template v-if="!w.lab">
           <svg class="overlay" v-if="marks.length">
             <g v-for="(m, i) in marks" :key="i">
+              <line
+                v-if="m.label"
+                :x1="m.coords.at(-1)![0]"
+                :y1="m.coords.at(-1)![1]"
+                :x2="m.x"
+                :y2="m.y - 12"
+                stroke="#2655ef"
+                stroke-width="1"
+              />
               <polyline
                 :points="m.line"
                 fill="none"
