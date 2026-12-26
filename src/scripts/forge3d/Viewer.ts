@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { section, type Axis, type XYZ } from './geometry';
 import { Cap } from './Cap';
+import { renderCatalogue, travel } from './catalogue';
 import { Lab } from './lab';
 
 export interface Part {
@@ -303,6 +304,20 @@ export class Viewer {
     this.showLab(false);
     return list;
   }
+  catalogue() {
+    return renderCatalogue(this.renderer, this.scene, this.model);
+  }
+  // R7 callouts use the source assembly coordinates, before GLB quantization.
+  projectAnchor(id: string, point: readonly number[]) {
+    const part = this.parts.get(id);
+    if (!part?.object.visible) return null;
+    return this.screen(
+      new V()
+        .fromArray(point)
+        .add(this.model.position)
+        .addScaledVector(part.offset, travel(id, this.settings?.explode ?? 0)),
+    );
+  }
   showLab(active: boolean) {
     this.lab.root.visible = active;
     this.cap.visible = false;
@@ -329,7 +344,7 @@ export class Viewer {
     this.viewSize =
       size *
       Math.max(
-        lab ? 1.14 : 1.4,
+        lab ? 1.14 : 1.17,
         (1.18 * this.host.clientHeight) / this.host.clientWidth,
       );
     c.near = size / 1000;
@@ -390,8 +405,8 @@ export class Viewer {
         const mat = mesh.material,
           base = mesh.userData.base;
         mat.emissive.copy(base.emissive);
-        if (selected.includes(id)) mat.emissive.setHex(0x154bb0);
-        else if (this.hover === id) mat.emissive.setHex(0x123367);
+        if (selected.includes(id)) mat.emissive.setHex(0xb72504);
+        else if (this.hover === id) mat.emissive.setHex(0x622109);
         mat.opacity = ghost.includes(id) ? 0.23 : base.opacity;
         mat.transparent = ghost.includes(id) || base.transparent;
         mat.depthWrite = !ghost.includes(id) && base.depthWrite;
@@ -410,7 +425,9 @@ export class Viewer {
         .clone()
         .applyMatrix4(local)
         .sub(new V().applyMatrix4(local));
-      object.position.copy(origin).addScaledVector(displacement, explode);
+      object.position
+        .copy(origin)
+        .addScaledVector(displacement, travel(id, explode));
     }
     this.model.updateMatrixWorld(true);
     const sign = flip ? 1 : -1;

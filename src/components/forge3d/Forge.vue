@@ -31,8 +31,7 @@ import {
   Maximize,
   Minimize,
   Search,
-  PanelLeft,
-  PanelRight,
+  Tags,
   Trash2,
   X,
   Play,
@@ -63,6 +62,7 @@ import {
   toggle,
   type Mark,
 } from '../../scripts/forge3d/workspace';
+import { plates, pins } from '../../scripts/forge3d/catalogue';
 import LabPanel from './LabPanel.vue';
 import './forge.css';
 
@@ -99,6 +99,78 @@ const groupNames: Record<string, string> = {
   E: t('活塞与连杆', 'Piston assemblies'),
   M: t('网格', 'Meshes'),
 };
+const atlas = ref('');
+const guides = ref(true);
+const triangles = computed(() =>
+  parts.value.reduce((sum, p) => sum + p.triangles, 0),
+);
+const currentPlate = computed(() => {
+  const visible = parts.value.filter((p) => !s.value.hidden.includes(p.id));
+  if (visible.length === parts.value.length) return '';
+  return visible.length && visible.every((p) => p.group === visible[0].group)
+    ? visible[0].group
+    : null;
+});
+function showPlate(group: string) {
+  changeMode('select');
+  choose('');
+  s.value.cut = false;
+  s.value.hidden = group
+    ? parts.value.filter((p) => p.group !== group).map((p) => p.id)
+    : [];
+  s.value.ghost = [];
+  viewer.value?.fit();
+}
+const callouts = shallowRef<
+  { id: string; x: number; y: number; endX: number; endY: number }[]
+>([]);
+function updatePins(v: Viewer) {
+  if (
+    !guides.value ||
+    loading.value ||
+    filename.value ||
+    s.value.hidden.length ||
+    s.value.cut ||
+    w.mode !== 'select' ||
+    w.marks.length ||
+    s.value.selected.length
+  ) {
+    if (callouts.value.length) callouts.value = [];
+    return;
+  }
+  const { clientWidth: width, clientHeight: height } = host.value!;
+  const span = Math.min(width, height);
+  const next: typeof callouts.value = [];
+  for (const pin of pins) {
+    const point = v.projectAnchor(pin.id, pin.anchor);
+    if (!point) continue;
+    const [x, y] = point;
+    const endX = x + span * pin.dx,
+      endY = Math.max(22, y + span * pin.dy);
+    if (
+      y < 0 ||
+      y > height ||
+      x < 0 ||
+      x > width ||
+      Math.min(endX, width - endX, endY, height - endY) < 18 ||
+      next.some((p) => Math.hypot(endX - p.endX, endY - p.endY) < 42)
+    )
+      continue;
+    next.push({ id: pin.id, x, y, endX, endY });
+  }
+  if (
+    next.length !== callouts.value.length ||
+    next.some(
+      (p, i) =>
+        p.id !== callouts.value[i].id ||
+        p.x !== callouts.value[i].x ||
+        p.y !== callouts.value[i].y ||
+        p.endX !== callouts.value[i].endX ||
+        p.endY !== callouts.value[i].endY,
+    )
+  )
+    callouts.value = next;
+}
 const groups = computed(() =>
   Object.keys(groupNames)
     .map((id) => ({
@@ -262,6 +334,7 @@ const faceTransforms = [
 function overlay() {
   const v = viewer.value;
   if (!v || w.lab) return;
+  updatePins(v);
   const dirs = axes.map((a) => v.axisVector(a));
   if (
     dirs.some(
@@ -362,6 +435,7 @@ function reset() {
   stop();
   const saved = w.marks;
   w.$reset();
+  guides.value = true;
   w.marks = saved;
   query.value = '';
   panel.value = '';
@@ -380,6 +454,17 @@ async function load(file?: File) {
     parts.value = list;
     bookmark.value = undefined;
     reset();
+    atlas.value = '';
+    if (!file) {
+      try {
+        atlas.value = v.catalogue();
+      } catch {
+        /* Keep text navigation on memory-constrained devices. */
+      }
+      s.value.explode = 0.45;
+      sync();
+      v.fit('iso', undefined, false);
+    }
     w.marks = [];
     if (!file)
       try {
@@ -467,10 +552,16 @@ onBeforeUnmount(() => {
         :title="t('返回项目', 'Projects')"
         ><ArrowLeft
       /></a>
-      <div class="brand"><Boxes />Forge<span>3D</span></div>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+          <path
+            d="M1 8 16 1l15 7-15 7zM1 13l4-2 11 5 11-5 4 2-15 8zM1 19l4-2 11 5 11-5 4 2-15 8z"
+          /></svg
+        >Forge3D
+      </div>
       <nav>
         <button :class="{ on: !w.lab }" :disabled="busy" @click="w.lab = false">
-          <Box />{{ t('装配查看', 'Assembly') }}</button
+          {{ t('装配查看', 'Assembly') }}</button
         ><button
           :class="{ on: w.lab }"
           :disabled="loading || failed"
@@ -510,13 +601,19 @@ onBeforeUnmount(() => {
         <Minimize v-if="full" /><Maximize v-else />
       </button>
     </header>
-    <div class="work" :class="{ lab: w.lab }">
+    <div class="work" :class="{ lab: w.lab, example: !w.lab && !filename }">
       <div class="shade" v-if="panel" @click="panel = ''"></div>
       <aside v-if="!w.lab" class="tree" :class="{ shown: panel === 'left' }">
         <h2>
           <Layers />{{ t('模型结构', 'Model tree')
           }}<small>{{ parts.length }}</small
-          ><button class="mobile" @click="panel = ''"><X /></button>
+          ><button
+            class="drawer-control"
+            :aria-label="t('关闭', 'Close')"
+            @click="panel = ''"
+          >
+            <X />
+          </button>
         </h2>
         <div class="search">
           <Search /><input
@@ -593,93 +690,195 @@ onBeforeUnmount(() => {
         </button>
       </aside>
       <div class="stage">
-        <div
-          class="viewport"
-          ref="host"
-          :class="{ cross: w.mode !== 'select' }"
-        ></div>
-        <template v-if="!w.lab">
-          <svg class="overlay" v-if="marks.length">
-            <g v-for="(m, i) in marks" :key="i">
-              <line
-                v-if="m.label"
-                :x1="m.coords.at(-1)![0]"
-                :y1="m.coords.at(-1)![1]"
-                :x2="m.x"
-                :y2="m.y - 12"
-                stroke="#2655ef"
-                stroke-width="1"
-              />
-              <polyline
-                :points="m.line"
-                fill="none"
-                stroke="#2655ef"
-                stroke-width="2"
-              />
-              <circle
-                v-for="(p, j) in m.coords"
-                :key="j"
-                :cx="p[0]"
-                :cy="p[1]"
-                r="4"
-                fill="#2655ef"
-                stroke="white"
-                stroke-width="2"
-              />
-            </g>
-          </svg>
-          <template v-for="(m, i) in marks" :key="i"
-            ><span
-              v-if="m.label"
-              class="tag"
-              :style="{ left: m.x + 'px', top: m.y + 'px' }"
-              >{{ m.label }}</span
-            ></template
-          >
-          <div class="toolbar">
+        <div class="legend" v-if="!w.lab">
+          <div class="identity">
+            <strong>{{ filename ? 'GLB' : 'R7' }}</strong>
+            <h1 :title="name">{{ name }}</h1>
+            <div class="spec">
+              {{ parts.length }} PARTS &nbsp;/&nbsp;
+              {{ triangles.toLocaleString() }} TRIS
+            </div>
+          </div>
+          <div class="disassembly glass">
             <button
-              class="mobile"
+              class="play"
+              :title="
+                s.explode >= 1 ? t('装配', 'Assemble') : t('拆解', 'Explode')
+              "
+              @click="explode(s.explode >= 1 ? 0 : 1)"
+            >
+              <RotateCcw v-if="s.explode >= 1" /><Play
+                v-else
+                fill="currentColor"
+              />
+            </button>
+            <label
+              >{{ t('拆解进度', 'Explode')
+              }}<output>{{ Math.round(s.explode * 100) }}%</output>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step=".01"
+                v-model.number="s.explode"
+                @pointerdown="stop"
+                @keydown="stop"
+                @change="viewer?.frameExplosion(s.explode)"
+                :style="{ '--progress': s.explode * 100 + '%' }"
+                :aria-label="t('拆解进度', 'Explode')"
+              />
+            </label>
+          </div>
+          <div class="actions">
+            <button @click="reset">
+              <RotateCcw />{{ t('复位', 'Reset') }}
+            </button>
+            <button
+              v-if="!filename"
+              :aria-pressed="guides"
+              @click="guides = !guides"
+              :class="{ muted: !guides }"
+            >
+              <Tags />{{ t('编号', 'Pins') }}
+            </button>
+            <button v-else @click="load()">{{ t('示例', 'Example') }}</button>
+          </div>
+        </div>
+        <div class="scene">
+          <div
+            class="viewport"
+            ref="host"
+            :class="{ cross: w.mode !== 'select' }"
+          ></div>
+          <template v-if="!w.lab">
+            <svg class="overlay" v-if="marks.length">
+              <g v-for="(m, i) in marks" :key="i">
+                <line
+                  v-if="m.label"
+                  :x1="m.coords.at(-1)![0]"
+                  :y1="m.coords.at(-1)![1]"
+                  :x2="m.x"
+                  :y2="m.y - 12"
+                  stroke="#df431b"
+                  stroke-width="1"
+                />
+                <polyline
+                  :points="m.line"
+                  fill="none"
+                  stroke="#df431b"
+                  stroke-width="2"
+                />
+                <circle
+                  v-for="(p, j) in m.coords"
+                  :key="j"
+                  :cx="p[0]"
+                  :cy="p[1]"
+                  r="4"
+                  fill="#df431b"
+                  stroke="white"
+                  stroke-width="2"
+                />
+              </g>
+            </svg>
+            <template v-for="(m, i) in marks" :key="i"
+              ><span
+                v-if="m.label"
+                class="tag"
+                :style="{ left: m.x + 'px', top: m.y + 'px' }"
+                >{{ m.label }}</span
+              ></template
+            >
+            <svg v-if="callouts.length" class="overlay guides">
+              <g v-for="p in callouts" :key="p.id">
+                <polyline
+                  :points="
+                    [
+                      p.x,
+                      p.y,
+                      p.x + Math.abs(p.endY - p.y) * Math.sign(p.endX - p.x),
+                      p.endY,
+                      p.endX,
+                      p.endY,
+                    ].join(' ')
+                  "
+                />
+                <circle :cx="p.x" :cy="p.y" r="3.5" />
+              </g>
+            </svg>
+            <button
+              v-for="p in callouts"
+              :key="p.id"
+              class="pin glass"
+              :style="{ left: p.endX + 'px', top: p.endY + 'px' }"
+              :title="parts.find((part) => part.id === p.id)?.name"
+              @click="
+                choose(p.id);
+                panel = 'right';
+              "
+            >
+              {{
+                String(pins.findIndex((pin) => pin.id === p.id) + 1).padStart(
+                  2,
+                  '0',
+                )
+              }}
+            </button>
+          </template>
+        </div>
+        <template v-if="!w.lab">
+          <div
+            class="toolbar glass"
+            :style="{ '--tool': w.mode === 'note' ? 4 : measuring ? 2 : 1 }"
+          >
+            <span class="lens" aria-hidden="true"></span>
+            <button
+              class="drawer-control"
               :title="t('模型结构', 'Tree')"
               @click="panel = 'left'"
             >
-              <PanelLeft />
+              <Layers />{{ t('结构', 'Tree') }}
             </button>
             <button
               :class="{ active: w.mode === 'select' }"
+              :aria-pressed="w.mode === 'select'"
               @click="changeMode('select')"
             >
               <MousePointer2 />{{ t('选择', 'Select') }}
             </button>
             <button
               :class="{ active: measuring }"
+              :aria-pressed="measuring"
               @click="changeMode(measuring ? 'select' : 'distance')"
             >
               <Ruler />{{ t('测量', 'Measure') }}
             </button>
-            <button :class="{ active: s.cut }" @click="s.cut = !s.cut">
+            <button
+              class="section-tool"
+              :aria-pressed="s.cut"
+              :class="{ active: s.cut }"
+              @click="s.cut = !s.cut"
+            >
               <Slice />{{ t('剖切', 'Section') }}
             </button>
             <button
               :class="{ active: w.mode === 'note' }"
+              :aria-pressed="w.mode === 'note'"
               @click="changeMode(w.mode === 'note' ? 'select' : 'note')"
             >
               <MessageSquarePlus />{{ t('标注', 'Note') }}
             </button>
             <button
-              :class="{ active: s.explode > 0 }"
-              @click="explode(s.explode ? 0 : 1)"
-            >
-              <Expand />{{ t('爆炸', 'Explode') }}
-            </button>
-            <button
-              class="mobile"
+              class="drawer-control"
               :title="t('属性', 'Inspector')"
               @click="panel = 'right'"
             >
-              <PanelRight />
+              <SlidersHorizontal />{{ t('属性', 'Info') }}
             </button>
           </div>
-          <div class="secondary" v-if="w.mode !== 'select' || s.cut">
+          <div
+            class="secondary"
+            v-if="w.mode !== 'select' || (s.cut && !s.boxCut)"
+          >
             <div v-if="measuring">
               <select v-model="w.mode" @change="w.pending = []">
                 <option v-for="[k, n] in modes" :key="k" :value="k">
@@ -780,7 +979,7 @@ onBeforeUnmount(() => {
         </template>
         <div v-if="w.lab" class="labtitle">
           <Activity />{{ t('螺栓阵列', 'Fastener array')
-          }}<button class="mobile" @click="panel = 'right'">
+          }}<button class="drawer-control" @click="panel = 'right'">
             <SlidersHorizontal />
           </button>
         </div>
@@ -800,7 +999,7 @@ onBeforeUnmount(() => {
           <Mouse />{{ message || hints
           }}<span v-if="w.pending.length"> · {{ w.pending.length }}</span>
         </div>
-        <div class="bottom" v-if="!busy">
+        <div class="bottom glass" v-if="!busy">
           <button :title="t('适应窗口', 'Fit')" @click="viewer?.fit()">
             <Scan />
           </button>
@@ -832,16 +1031,38 @@ onBeforeUnmount(() => {
           <button v-if="bookmark && !w.lab" @click="viewer?.restore(bookmark)">
             {{ t('恢复', 'Recall') }}
           </button>
-          <button v-if="!w.lab" @click="reset" :title="t('重置场景', 'Reset')">
-            <RotateCcw />
-          </button>
         </div>
+      </div>
+      <div class="catalogue" v-if="!w.lab && !filename">
+        <button
+          v-for="(plate, i) in plates"
+          :key="plate.group"
+          :aria-pressed="currentPlate === plate.group"
+          @click="showPlate(plate.group)"
+        >
+          <span class="index">0{{ i + 1 }}</span>
+          <span
+            v-if="atlas"
+            class="thumbnail"
+            :style="{
+              backgroundImage: 'url(' + atlas + ')',
+              backgroundPosition: (i * 100) / (plates.length - 1) + '% center',
+            }"
+          ></span>
+          {{ groupNames[plate.group] || t('整机', 'Assembly') }}
+        </button>
       </div>
       <aside class="properties" :class="{ shown: panel === 'right' }">
         <h2>
           <SlidersHorizontal />{{
             w.lab ? t('实验参数', 'Lab settings') : t('属性面板', 'Inspector')
-          }}<button class="mobile" @click="panel = ''"><X /></button>
+          }}<button
+            class="drawer-control"
+            :aria-label="t('关闭', 'Close')"
+            @click="panel = ''"
+          >
+            <X />
+          </button>
         </h2>
         <LabPanel
           v-if="w.lab && viewer"
@@ -1010,7 +1231,8 @@ onBeforeUnmount(() => {
       </aside>
     </div>
     <footer>
-      <span class="status"><i />WebGL 2</span><span>{{ stats.fps }} FPS</span
+      <span class="status"><i />WebGL 2</span
+      ><span>{{ stats.fps || (stats.calls ? '<1' : '–') }} FPS</span
       ><span>{{ stats.calls }} {{ t('次绘制', 'calls') }}</span
       ><span
         >{{ stats.triangles.toLocaleString() }}

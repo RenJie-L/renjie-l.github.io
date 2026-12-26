@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3, Plane, Mesh, BoxGeometry, Triangle } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { pins, plates, travel } from '../src/scripts/forge3d/catalogue.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import {
@@ -63,6 +64,13 @@ test('optimized R7 preserves stable assembly IDs, transforms and shared meshes',
     scene.getObjectByName('B01').children[0].geometry,
     scene.getObjectByName('B02').children[0].geometry,
   );
+  for (const { id } of pins) assert.ok(scene.getObjectByName(id));
+  for (const plate of plates) {
+    for (const id of plate.parts) {
+      assert.equal(id[0], plate.group);
+      assert.ok(scene.getObjectByName(id));
+    }
+  }
   for (const part of scene.children) {
     assert.ok(part.userData.cn && part.userData.en);
     assert.equal(part.userData.offset.length, 3);
@@ -89,4 +97,15 @@ test('production routes link the assembly inspector from both locales', async ()
     assert.match(html, /Forge3D/);
     assert.match(html, /astro-island/);
   }
+});
+
+test('exploded view progresses monotonically and preserves assembled and fully extended poses', () => {
+  for (const id of ['A03', 'A04', 'B01', 'E01', 'M1']) {
+    assert.equal(travel(id, 0), 0);
+    assert.equal(travel(id, 1), 1);
+    for (let step = 1; step <= 100; step++)
+      assert.ok(travel(id, step / 100) >= travel(id, (step - 1) / 100));
+  }
+  assert.ok(travel('A04', 0.5) > travel('A03', 0.5));
+  assert.equal(travel('M1', 0.5), 0.5);
 });
