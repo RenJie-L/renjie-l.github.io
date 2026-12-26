@@ -36,6 +36,7 @@ export type Stats = {
   pick: number;
 };
 const V = T.Vector3;
+const halfFovTan = Math.tan(T.MathUtils.degToRad(16));
 const views = {
   iso: [0.55, 0.32, 1],
   front: [0, 0, 1],
@@ -112,7 +113,10 @@ export class Viewer {
   onStats?: (s: Stats) => void;
   snap = true;
   bvh = true;
-  constructor(private host: HTMLElement) {
+  constructor(
+    private host: HTMLElement,
+    private frame: HTMLElement,
+  ) {
     const renderer = (this.renderer = new T.WebGLRenderer({
       antialias: true,
       alpha: true,
@@ -142,6 +146,7 @@ export class Viewer {
     this.controls.addEventListener('start', () => (this.move = undefined));
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
+    this.observer.observe(frame);
     this.resize();
     this.bind();
     let prev = performance.now(),
@@ -175,16 +180,30 @@ export class Viewer {
   private resize() {
     const w = this.host.clientWidth || 1,
       h = this.host.clientHeight || 1;
-    this.renderer.setSize(w, h, false);
+    const size = this.renderer.getSize(new T.Vector2());
+    if (size.x !== w || size.y !== h) this.renderer.setSize(w, h, false);
+
+    // The frame guides composition only. Project into the entire canvas so
+    // panning, raycasting and annotations also work outside the frame.
+    const { offsetLeft, offsetTop, clientWidth, clientHeight } = this.frame;
+    const scale = h / Math.max(1, Math.min(clientHeight, clientWidth));
     const c = this.camera;
-    if (c instanceof T.PerspectiveCamera) c.aspect = w / h;
-    else {
-      c.top = this.viewSize / 2;
+    if (c instanceof T.PerspectiveCamera) {
+      c.fov = T.MathUtils.radToDeg(2 * Math.atan(halfFovTan * scale));
+    } else {
+      c.top = (this.viewSize * scale) / 2;
       c.bottom = -c.top;
       c.right = (c.top * w) / h;
       c.left = -c.right;
     }
-    c.updateProjectionMatrix();
+    c.setViewOffset(
+      w,
+      h,
+      (w - clientWidth) / 2 - offsetLeft,
+      (h - clientHeight) / 2 - offsetTop,
+      w,
+      h,
+    );
   }
   async load(english: boolean, file?: File) {
     const manager = new T.LoadingManager();
@@ -341,22 +360,14 @@ export class Viewer {
     const dir = new V(
       ...(lab && view === 'iso' ? [0.72, 0.92, 1] : views[view]),
     ).normalize();
-    this.viewSize =
-      size *
-      Math.max(
-        lab ? 1.14 : 1.17,
-        (1.18 * this.host.clientHeight) / this.host.clientWidth,
-      );
+    this.viewSize = size * (lab ? 1.14 : 1.17);
     c.near = size / 1000;
     c.far = Math.max(this.span, 1) * 40;
     c.zoom = 1;
     this.resize();
     const end = center
       .clone()
-      .addScaledVector(
-        dir,
-        this.viewSize / (2 * Math.tan((16 * Math.PI) / 180)),
-      );
+      .addScaledVector(dir, this.viewSize / (2 * halfFovTan));
     this.move = undefined;
     if (
       animate &&
@@ -381,16 +392,14 @@ export class Viewer {
     if (ortho === old instanceof T.OrthographicCamera) return;
     const delta = old.position.clone().sub(this.controls.target);
     this.viewSize = ortho
-      ? 2 * delta.length() * Math.tan((16 * Math.PI) / 180)
+      ? 2 * delta.length() * halfFovTan
       : this.viewSize / old.zoom;
     this.camera = ortho
       ? new T.OrthographicCamera()
       : new T.PerspectiveCamera(32);
     this.camera.position
       .copy(this.controls.target)
-      .add(
-        delta.setLength(this.viewSize / (2 * Math.tan((16 * Math.PI) / 180))),
-      );
+      .add(delta.setLength(this.viewSize / (2 * halfFovTan)));
     this.camera.near = old.near;
     this.camera.far = old.far;
     this.controls.object = this.camera;

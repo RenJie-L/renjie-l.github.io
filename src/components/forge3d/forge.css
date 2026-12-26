@@ -212,7 +212,7 @@
 .forge .viewcube {
   position: absolute;
   top: 8%;
-  right: calc(var(--gutter) + 13px);
+  right: calc(var(--rail) + 13px);
   transform-style: preserve-3d;
   width: 44px;
   height: 44px;
@@ -406,6 +406,7 @@
   flex: 1;
 }
 .forge .work {
+  --drawer: clamp(272px, 26vw, 325px);
   position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -416,20 +417,71 @@
   grid-template-rows: minmax(0, 1fr) var(--strip);
 }
 .forge .stage {
+  --rail: var(--gutter);
+  --frame-left: max(24%, 232px);
+  --frame-right: max(10%, calc(var(--rail) + 84px));
+  --center: calc((100% + var(--frame-left) - var(--frame-right)) / 2);
   position: relative;
   overflow: hidden;
-  background: radial-gradient(
-    ellipse at 57% 39%,
-    #fffefa 0%,
-    #f5f3ed 57%,
-    #eae7df 120%
-  );
+  --light-left: 34%;
+  --light-right: 26%;
+  background:
+    radial-gradient(
+      ellipse 47% 85% at 56% 42%,
+      #fffefa 12%,
+      #f8f6f1 54%,
+      transparent
+    ),
+    radial-gradient(ellipse 30% 52% at 0% 65%, #f5be99, transparent),
+    radial-gradient(ellipse 28% 66% at 100% 39%, #a7bfd3, transparent),
+    linear-gradient(
+      150deg,
+      #e0e7eb,
+      #f5f1ea 33%,
+      #b3c7d5 50%,
+      #efece6 73%,
+      #f3ceb4
+    );
+}
+/* Give the floating controls a backdrop without putting lines behind the model. */
+.forge .stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #40536918 1px, transparent 1px) center / 32px 32px,
+    linear-gradient(#40536918 1px, transparent 1px) center / 32px 32px,
+    linear-gradient(
+        150deg,
+        transparent 40%,
+        #fffb 51%,
+        transparent 51.25% 71%,
+        #fffc 71.2%,
+        transparent 86%
+      )
+      left / var(--light-left) 100% no-repeat,
+    linear-gradient(
+        150deg,
+        transparent 28%,
+        #fff9 40%,
+        transparent 40.25% 56%,
+        #fffb 56.2%,
+        transparent 72%
+      )
+      right / var(--light-right) 100% no-repeat;
+  mask-image: linear-gradient(90deg, #000, transparent 34% 74%, #000);
 }
 .forge .scene {
   position: absolute;
-  inset: 0 10% 0 24%;
+  inset: 0;
 }
-.forge .scene::before {
+.forge .frame {
+  position: absolute;
+  inset: 0 var(--frame-right) 0 var(--frame-left);
+  pointer-events: none;
+}
+.forge .frame::before {
   content: '';
   position: absolute;
   bottom: 1%;
@@ -448,6 +500,10 @@
   left: var(--gutter);
   width: clamp(200px, 17vw, 290px);
   z-index: 1;
+  pointer-events: none;
+}
+.forge .legend :is(button, .disassembly) {
+  pointer-events: auto;
 }
 .forge .identity strong {
   font:
@@ -480,7 +536,7 @@
   color: var(--faint);
   white-space: nowrap;
 }
-.forge .glass,
+.forge .pin,
 .forge .secondary > div,
 .forge .labtitle,
 .forge aside {
@@ -497,7 +553,72 @@
     0 12px 26px -9px #61533530;
   border-radius: 26px;
 }
+.forge .glass {
+  border: 1px solid #fff7;
+  background: linear-gradient(
+    130deg,
+    #fffa,
+    #ffffff0a 35%,
+    #ffffff40 80%,
+    #fff5
+  );
+  backdrop-filter: var(--refraction, blur(3px)) blur(0.85px) saturate(145%);
+  box-shadow:
+    inset 0 2px 3px #fff,
+    inset 0 -2px 3px #fff9,
+    inset 1px 0 4px #fff,
+    inset -2px -4px 8px #34446030,
+    0 0 0 1px #3848641f,
+    0 3px 6px #2b32421f,
+    0 12px 24px -9px #30394636;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .forge .glass::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(
+      85px circle at var(--shine-x) var(--shine-y),
+      #fffb,
+      transparent
+    );
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .forge .glass:hover::before {
+    opacity: 1;
+  }
+}
+.forge .glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    140deg,
+    white 10%,
+    transparent 37%,
+    #ffffff36 55%,
+    white 88%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .forge .glass {
+    background: #faf9f6;
+    backdrop-filter: none;
+  }
+}
 .forge .disassembly {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -580,7 +701,7 @@
   --tool-width: 56px;
   --tool-height: 54px;
   top: 50%;
-  right: var(--gutter);
+  right: var(--rail);
   transform: translateY(-50%);
   flex-direction: column;
   padding: 6px;
@@ -618,18 +739,20 @@
 }
 .forge .lens,
 .forge .toolbar .section-tool.active {
-  background: linear-gradient(145deg, #ffe1d1c9, #ff7f4029);
+  background: linear-gradient(155deg, #fff6e9a6, #ff976359 66%, #ff713966);
   box-shadow:
-    inset 0 -1px 3px #ee3a1130,
-    inset 0 1px 2px white,
-    0 1px 3px #61240617;
+    inset 0 -2px 3px #fff9,
+    inset 0 2px 2px white,
+    inset 0 -4px 8px #ff6b214d,
+    0 1px 2px #9c42143d,
+    0 4px 9px #9e421421;
 }
 
 .forge .axis {
   position: absolute;
   width: 78px;
   bottom: 3%;
-  right: calc(var(--gutter) - 4px);
+  right: calc(var(--rail) - 4px);
 }
 .forge .bottom {
   bottom: 5%;
@@ -643,7 +766,7 @@
 }
 .forge .hint {
   bottom: 3%;
-  left: 57%;
+  left: var(--center);
   transform: translateX(-50%);
   font-size: 12px;
   color: #635d54;
@@ -656,7 +779,7 @@
 .forge .secondary,
 .forge .labtitle {
   top: 14px;
-  left: 57%;
+  left: var(--center);
   transform: translateX(-50%);
   display: grid;
   justify-items: center;
@@ -765,6 +888,58 @@
   overflow: auto;
   scrollbar-width: thin;
 }
+/* Keep a frosted reading surface over moving geometry, with a clear rim. */
+.forge .work[data-panel] aside {
+  grid-row: 1 / 2;
+  width: var(--drawer);
+  background:
+    linear-gradient(135deg, #ffffff80, transparent 40%, #ffffff38), #f9fafbf5;
+  border-color: #fffc;
+  backdrop-filter: blur(20px) saturate(150%);
+  box-shadow:
+    inset 0 2px 3px white,
+    inset 1px 0 4px white,
+    inset 0 -2px 3px #fffd,
+    inset -2px -4px 10px #40567726,
+    0 0 0 1px #3547611a,
+    0 5px 12px #28364514,
+    0 18px 38px -14px #28364545;
+}
+@supports (backdrop-filter: blur(1px)) {
+  .forge .work[data-panel] aside {
+    background-color: #fcfcf98c;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .forge .work[data-panel] aside {
+    background-color: #faf9f6;
+    backdrop-filter: none;
+  }
+}
+.forge .work[data-panel] :is(h2, .restore) {
+  background: #ffffff4a;
+}
+.forge .work[data-panel] .properties h2 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  backdrop-filter: blur(16px);
+  background-color: #ffffff94;
+}
+.forge .work[data-panel] :is(.search, small) {
+  background: #ffffff87;
+  box-shadow: inset 0 0 0 1px #30415917;
+}
+.forge .work[data-panel] .outline {
+  background: #ffffff63;
+}
+.forge .work[data-panel] .outline:hover {
+  background: #fffc;
+}
+.forge .toolbar [aria-expanded='true'] {
+  background: #ffffff9c;
+  color: var(--accent);
+}
 .forge .properties {
   left: auto;
   right: 12px;
@@ -779,7 +954,7 @@
 .forge h2 button {
   margin-left: auto;
 }
-.forge .lab .scene {
+.forge .lab .frame {
   inset: 0;
 }
 .forge .labtitle {
@@ -789,6 +964,38 @@
 .forge footer {
   padding: 0 var(--gutter);
   font: 11px var(--mono);
+}
+@media (min-width: 761px) {
+  .forge [data-panel='left'] .stage {
+    --frame-left: max(24%, calc(var(--drawer) + 32px));
+  }
+  .forge [data-panel='left'] .legend {
+    display: none;
+  }
+  .forge [data-panel='left'] .tree {
+    bottom: 74px;
+  }
+  .forge [data-panel='left'] .bottom {
+    left: calc(12px + var(--drawer) / 2);
+    transform: translateX(-50%);
+    bottom: 14px;
+  }
+  .forge [data-panel='right'] .stage {
+    --rail: calc(var(--drawer) + 28px);
+    --frame-right: calc(var(--rail) + 88px);
+  }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .forge [data-panel='right'] .stage {
+    --frame-left: 12px;
+  }
+  .forge [data-panel='right'] .legend,
+  .forge [data-panel] .hint {
+    display: none;
+  }
+  .forge [data-panel='right'] .frame {
+    bottom: 76px;
+  }
 }
 @media (min-width: 961px) {
   .forge .lab {
@@ -832,13 +1039,6 @@
   .forge nav {
     gap: 8px;
   }
-  .forge .scene {
-    left: 25%;
-    right: 11%;
-  }
-  .forge .hint {
-    left: 62%;
-  }
 }
 @media (max-width: 760px) {
   .forge {
@@ -846,6 +1046,30 @@
     --strip: clamp(90px, 14dvh, 128px);
     grid-template-rows: 52px minmax(0, 1fr) 28px;
     font-size: 12px;
+  }
+  .forge .stage {
+    --light-left: 100%;
+    --light-right: 100%;
+    background:
+      radial-gradient(
+        ellipse 82% 50% at 50% 45%,
+        #fffefa 22%,
+        #f8f6f1 57%,
+        transparent
+      ),
+      radial-gradient(ellipse 77% 43% at 99% 95%, #f5be99, transparent),
+      linear-gradient(
+        150deg,
+        #e0e7eb,
+        #f5f1ea 15%,
+        #b3c7d5 28%,
+        #efece6 64%,
+        #b3c7d5 88%,
+        #f3ceb4
+      );
+  }
+  .forge .stage::before {
+    mask-image: linear-gradient(#000, transparent 30% 65%, #000);
   }
   .forge header {
     gap: 2px;
@@ -936,8 +1160,23 @@
     gap: 4px;
     padding: 5px;
   }
-  .forge .scene {
+  .forge .frame {
     inset: 96px 0 118px;
+  }
+  .forge .work[data-panel] {
+    --sheet: clamp(220px, 40dvh, 350px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .forge .work[data-panel] aside {
+    inset: auto 8px 8px;
+    width: auto;
+    height: var(--sheet);
+  }
+  .forge [data-panel] .frame {
+    bottom: calc(var(--sheet) + 16px);
+  }
+  .forge [data-panel] :is(.toolbar, .bottom, .hint, .catalogue) {
+    display: none;
   }
   .forge .bottom,
   .forge .toolbar {
@@ -1011,6 +1250,34 @@
     font-size: 10px;
   }
 }
+@media (max-width: 760px), (max-height: 640px) {
+  .forge .work[data-panel] h2 {
+    padding: 7px 12px;
+  }
+  .forge .work[data-panel] .search {
+    margin: 6px 12px;
+    padding: 6px;
+  }
+  .forge .work[data-panel] .restore {
+    padding: 7px;
+  }
+}
+@media (min-width: 520px) and (max-width: 760px) and (max-height: 580px) {
+  .forge .work[data-panel] {
+    --drawer: min(44vw, 288px);
+  }
+  .forge .work[data-panel] aside {
+    inset: 8px auto 8px 8px;
+    width: var(--drawer);
+    height: auto;
+  }
+  .forge [data-panel] .legend {
+    display: none;
+  }
+  .forge [data-panel] .frame {
+    inset: 0 0 0 calc(var(--drawer) + 16px);
+  }
+}
 @media (max-width: 370px) {
   .forge .back,
   .forge .spec {
@@ -1070,7 +1337,7 @@
   }
 }
 @media (max-height: 580px) and (max-width: 760px) {
-  .forge .scene {
+  .forge .frame {
     inset: 57px 0 57px;
   }
   .forge .identity,

@@ -63,6 +63,7 @@ import {
   type Mark,
 } from '../../scripts/forge3d/workspace';
 import { plates, pins } from '../../scripts/forge3d/catalogue';
+import GlassPanel from './GlassPanel.vue';
 import LabPanel from './LabPanel.vue';
 import './forge.css';
 
@@ -71,6 +72,7 @@ const t = (cn: string, en: string) => (props.english ? en : cn);
 const w = useWorkspace(createPinia());
 const s = computed(() => w.settings);
 const host = ref<HTMLElement>();
+const frame = ref<HTMLElement>();
 const input = ref<HTMLInputElement>();
 const viewer = shallowRef<Viewer>();
 const parts = shallowRef<Part[]>([]);
@@ -138,7 +140,12 @@ function updatePins(v: Viewer) {
     if (callouts.value.length) callouts.value = [];
     return;
   }
-  const { clientWidth: width, clientHeight: height } = host.value!;
+  const {
+    offsetLeft: left,
+    offsetTop: top,
+    clientWidth: width,
+    clientHeight: height,
+  } = frame.value!;
   const span = Math.min(width, height);
   const next: typeof callouts.value = [];
   for (const pin of pins) {
@@ -146,13 +153,13 @@ function updatePins(v: Viewer) {
     if (!point) continue;
     const [x, y] = point;
     const endX = x + span * pin.dx,
-      endY = Math.max(22, y + span * pin.dy);
+      endY = Math.max(top + 22, y + span * pin.dy);
     if (
-      y < 0 ||
-      y > height ||
-      x < 0 ||
-      x > width ||
-      Math.min(endX, width - endX, endY, height - endY) < 18 ||
+      y < top ||
+      y > top + height ||
+      x < left ||
+      x > left + width ||
+      Math.min(endX - left, left + width - endX, top + height - endY) < 18 ||
       next.some((p) => Math.hypot(endX - p.endX, endY - p.endY) < 42)
     )
       continue;
@@ -521,7 +528,7 @@ function key(e: KeyboardEvent) {
 }
 onMounted(async () => {
   try {
-    const v = (viewer.value = new Viewer(host.value!));
+    const v = (viewer.value = new Viewer(host.value!, frame.value!));
     v.onHit = hit;
     v.onStats = (x) => (stats.value = x);
     v.onRender = overlay;
@@ -601,8 +608,12 @@ onBeforeUnmount(() => {
         <Minimize v-if="full" /><Maximize v-else />
       </button>
     </header>
-    <div class="work" :class="{ lab: w.lab, example: !w.lab && !filename }">
-      <div class="shade" v-if="panel" @click="panel = ''"></div>
+    <div
+      class="work"
+      :class="{ lab: w.lab, example: !w.lab && !filename }"
+      :data-panel="!w.lab && panel ? panel : undefined"
+    >
+      <div class="shade" v-if="w.lab && panel" @click="panel = ''"></div>
       <aside v-if="!w.lab" class="tree" :class="{ shown: panel === 'left' }">
         <h2>
           <Layers />{{ t('模型结构', 'Model tree')
@@ -699,7 +710,7 @@ onBeforeUnmount(() => {
               {{ triangles.toLocaleString() }} TRIS
             </div>
           </div>
-          <div class="disassembly glass">
+          <GlassPanel class="disassembly">
             <button
               class="play"
               :title="
@@ -728,7 +739,7 @@ onBeforeUnmount(() => {
                 :aria-label="t('拆解进度', 'Explode')"
               />
             </label>
-          </div>
+          </GlassPanel>
           <div class="actions">
             <button @click="reset">
               <RotateCcw />{{ t('复位', 'Reset') }}
@@ -745,6 +756,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="scene">
+          <div ref="frame" class="frame" aria-hidden="true"></div>
           <div
             class="viewport"
             ref="host"
@@ -808,7 +820,7 @@ onBeforeUnmount(() => {
             <button
               v-for="p in callouts"
               :key="p.id"
-              class="pin glass"
+              class="pin"
               :style="{ left: p.endX + 'px', top: p.endY + 'px' }"
               :title="parts.find((part) => part.id === p.id)?.name"
               @click="
@@ -826,15 +838,16 @@ onBeforeUnmount(() => {
           </template>
         </div>
         <template v-if="!w.lab">
-          <div
-            class="toolbar glass"
+          <GlassPanel
+            class="toolbar"
             :style="{ '--tool': w.mode === 'note' ? 4 : measuring ? 2 : 1 }"
           >
             <span class="lens" aria-hidden="true"></span>
             <button
               class="drawer-control"
               :title="t('模型结构', 'Tree')"
-              @click="panel = 'left'"
+              :aria-expanded="panel === 'left'"
+              @click="panel = panel === 'left' ? '' : 'left'"
             >
               <Layers />{{ t('结构', 'Tree') }}
             </button>
@@ -870,11 +883,12 @@ onBeforeUnmount(() => {
             <button
               class="drawer-control"
               :title="t('属性', 'Inspector')"
-              @click="panel = 'right'"
+              :aria-expanded="panel === 'right'"
+              @click="panel = panel === 'right' ? '' : 'right'"
             >
               <SlidersHorizontal />{{ t('属性', 'Info') }}
             </button>
-          </div>
+          </GlassPanel>
           <div
             class="secondary"
             v-if="w.mode !== 'select' || (s.cut && !s.boxCut)"
@@ -999,7 +1013,7 @@ onBeforeUnmount(() => {
           <Mouse />{{ message || hints
           }}<span v-if="w.pending.length"> · {{ w.pending.length }}</span>
         </div>
-        <div class="bottom glass" v-if="!busy">
+        <GlassPanel class="bottom" v-if="!busy">
           <button :title="t('适应窗口', 'Fit')" @click="viewer?.fit()">
             <Scan />
           </button>
@@ -1031,7 +1045,7 @@ onBeforeUnmount(() => {
           <button v-if="bookmark && !w.lab" @click="viewer?.restore(bookmark)">
             {{ t('恢复', 'Recall') }}
           </button>
-        </div>
+        </GlassPanel>
       </div>
       <div class="catalogue" v-if="!w.lab && !filename">
         <button
