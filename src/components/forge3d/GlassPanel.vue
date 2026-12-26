@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useId } from 'vue';
 
-const panel = ref<HTMLDivElement>();
+const props = withDefaults(defineProps<{ as?: 'aside' | 'div' }>(), {
+  as: 'div',
+});
+const panel = ref<HTMLElement>();
 const filterId = useId();
 const map = ref('');
-const radius = 32;
+const reflection = ref('');
+const radius = props.as === 'aside' ? 23 : 32;
 let observer: ResizeObserver | undefined;
 
 // For each pixel, find the outward normal of the rounded rim. Red and green
@@ -13,13 +17,18 @@ function updateMap() {
   const { offsetWidth: width, offsetHeight: height } = panel.value!;
   if (!width || !height) return;
 
+  panel.value!.style.setProperty('--glass-height', height + 'px');
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const image = ctx.createImageData(width, height);
+  const light = ctx.createImageData(width, height);
   const r = Math.min(radius, width / 2, height / 2);
+  const bevel = Math.min(17, r * 0.7);
+  const peak = (n: number) => Math.exp(-n * n);
+  const refract = CSS.supports('backdrop-filter', 'url(#glass)');
   const normal = (p: number, size: number) =>
     p - Math.max(r, Math.min(p, size - r));
 
@@ -29,43 +38,55 @@ function updateMap() {
       const dx = normal(x + 0.5, width);
       const distance = Math.hypot(dx, dy);
       const depth = Math.max(0, r - distance);
-      // Magnify the centre slightly, then bend sharply in the outer 14px.
-      const bend = (127 * Math.max(0, 1 - depth / 14) ** 2) / (distance || 1);
+      const t = Math.min(1, depth / bevel);
       const i = (x + y * width) * 4;
-      image.data[i] = 128 - dx * bend - (x / width - 0.5) * 39;
-      image.data[i + 1] = 128 - dy * bend - (y / height - 0.5) * 39;
+      const nx = dx / (distance || 1),
+        ny = dy / (distance || 1);
+      // The thicker centre magnifies the backdrop. The rim bends it back
+      // inward with a steeper slope so a stripe folds around each end.
+      const bend = 112 * (1 - t) ** 2.3;
+      image.data[i] = 128 - nx * bend - (x / width - 0.5) * 27;
+      image.data[i + 1] = 128 - ny * bend - (y / height - 0.5) * 27;
       image.data[i + 3] = 255;
+
+      // Sample two broad studio lights and focus their reflections at
+      // different depths. Keep this layer independent of the backdrop blur.
+      if (t === 1) continue;
+      const f = -0.56 * nx - 0.825 * ny;
+      const gleam = peak((depth - 1.1) / 0.95) * (0.24 + 0.74 * Math.abs(f));
+      const caustic =
+        peak((depth - 3.7 - 1.7 * ny) / 2.5) * (0.11 + 0.28 * Math.max(0, -f));
+      const rim = Math.pow(1 - t, 2) * (0.18 + 0.23 * Math.max(0, f));
+      light.data[i] = 120 + 135 * gleam + 80 * rim;
+      light.data[i + 1] = 203 + 52 * gleam;
+      light.data[i + 2] = 255;
+      light.data[i + 3] = Math.min(240, (gleam + caustic + rim) * 213);
     }
   }
   ctx.putImageData(image, 0, 0);
-  map.value = canvas.toDataURL();
+  if (refract) map.value = canvas.toDataURL();
+  ctx.putImageData(light, 0, 0);
+  reflection.value = canvas.toDataURL();
 }
 
 onMounted(() => {
-  if (!CSS.supports('backdrop-filter', 'url(#glass)')) return;
+  if (matchMedia('(prefers-reduced-transparency: reduce)').matches) return;
   observer = new ResizeObserver(updateMap);
   observer.observe(panel.value!);
 });
 onBeforeUnmount(() => observer?.disconnect());
-
-function reflect(event: PointerEvent) {
-  if (event.pointerType !== 'mouse') return;
-  const el = panel.value!;
-  const { left, top } = el.getBoundingClientRect();
-  el.style.setProperty('--shine-x', `${event.clientX - left}px`);
-  el.style.setProperty('--shine-y', `${event.clientY - top}px`);
-}
 </script>
 
 <template>
-  <div
+  <component
+    :is="props.as"
     ref="panel"
-    class="glass"
+    :class="props.as === 'aside' ? 'glass-drawer' : 'glass'"
     :style="{
       borderRadius: radius + 'px',
+      '--rim-light': reflection ? `url(${reflection})` : undefined,
       '--refraction': map ? `url(#${filterId})` : undefined,
     }"
-    @pointermove="reflect"
   >
     <svg
       v-if="map"
@@ -88,10 +109,10 @@ function reflect(event: PointerEvent) {
           in2="offsets"
           xChannelSelector="R"
           yChannelSelector="G"
-          scale="46"
+          scale="64"
         />
       </filter>
     </svg>
     <slot />
-  </div>
+  </component>
 </template>

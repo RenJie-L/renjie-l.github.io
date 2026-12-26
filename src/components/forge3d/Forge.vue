@@ -62,7 +62,12 @@ import {
   toggle,
   type Mark,
 } from '../../scripts/forge3d/workspace';
-import { plates, pins } from '../../scripts/forge3d/catalogue';
+import {
+  plates as radialPlates,
+  pins as radialPins,
+  planetPlates,
+  planetPins,
+} from '../../scripts/forge3d/catalogue';
 import GlassPanel from './GlassPanel.vue';
 import LabPanel from './LabPanel.vue';
 import './forge.css';
@@ -90,19 +95,39 @@ const stats = ref<Stats>({ calls: 0, triangles: 0, fps: 0, pick: 0 });
 const bookmark = ref<ReturnType<Viewer['bookmark']>>();
 const note = ref('');
 const touch = matchMedia('(pointer:coarse)').matches;
+const example = ref<'pe01' | 'r7'>('pe01');
+const planet = computed(() => !filename.value && example.value === 'pe01');
+const plates = computed(() => (planet.value ? planetPlates : radialPlates));
+const pins = computed(() => (planet.value ? planetPins : radialPins));
+const storageKey = computed(() => 'forge-' + example.value + '-1');
 const name = computed(
-  () => filename.value || t('七缸星形发动机', 'Seven-cylinder radial'),
+  () =>
+    filename.value ||
+    (planet.value
+      ? t('行星发动机', 'Planetary engine')
+      : t('七缸星形发动机', 'Seven-cylinder radial')),
 );
-const groupNames: Record<string, string> = {
-  A: t('核心总成', 'Core assembly'),
-  B: t('气缸组', 'Barrels'),
-  C: t('缸盖与推杆', 'Cylinder heads'),
-  D: t('进排气系统', 'Manifolds'),
-  E: t('活塞与连杆', 'Piston assemblies'),
-  M: t('网格', 'Meshes'),
-};
+const groupNames = computed<Record<string, string>>(() =>
+  planet.value
+    ? {
+        A: t('动力基座', 'Power base'),
+        B: t('环形喷口', 'Nozzle'),
+        C: t('铰支座', 'Pivot mounts'),
+        D: t('承力支臂', 'Support arms'),
+        E: t('锚固工区', 'Anchor works'),
+        M: t('网格', 'Meshes'),
+      }
+    : {
+        A: t('核心总成', 'Core assembly'),
+        B: t('气缸组', 'Barrels'),
+        C: t('缸盖与推杆', 'Cylinder heads'),
+        D: t('进排气系统', 'Manifolds'),
+        E: t('活塞与连杆', 'Piston assemblies'),
+        M: t('网格', 'Meshes'),
+      },
+);
 const atlas = ref('');
-const guides = ref(true);
+const guides = ref(false);
 const triangles = computed(() =>
   parts.value.reduce((sum, p) => sum + p.triangles, 0),
 );
@@ -121,6 +146,7 @@ function showPlate(group: string) {
     ? parts.value.filter((p) => p.group !== group).map((p) => p.id)
     : [];
   s.value.ghost = [];
+  sync();
   viewer.value?.fit();
 }
 const callouts = shallowRef<
@@ -148,7 +174,7 @@ function updatePins(v: Viewer) {
   } = frame.value!;
   const span = Math.min(width, height);
   const next: typeof callouts.value = [];
-  for (const pin of pins) {
+  for (const pin of pins.value) {
     const point = v.projectAnchor(pin.id, pin.anchor);
     if (!point) continue;
     const [x, y] = point;
@@ -179,14 +205,14 @@ function updatePins(v: Viewer) {
     callouts.value = next;
 }
 const groups = computed(() =>
-  Object.keys(groupNames)
+  Object.keys(groupNames.value)
     .map((id) => ({
       id,
-      name: groupNames[id],
+      name: groupNames.value[id],
       items: parts.value.filter(
         (p) =>
           p.group === id &&
-          (p.id + p.name + groupNames[id])
+          (p.id + p.name + groupNames.value[id])
             .toLowerCase()
             .includes(query.value.trim().toLowerCase()),
       ),
@@ -297,7 +323,7 @@ function read(mark: Mark) {
   );
 }
 function label(mark: Mark) {
-  return mark.note || formatMeasure(mark.mode, read(mark));
+  return mark.note || formatMeasure(mark.mode, read(mark), planet.value);
 }
 const marks = ref<
   { label: string; coords: number[][]; line: string; x: number; y: number }[]
@@ -414,7 +440,7 @@ watch(
   (items) => {
     if (!filename.value && !loading.value)
       try {
-        localStorage.setItem('forge-r7-1', JSON.stringify(items));
+        localStorage.setItem(storageKey.value, JSON.stringify(items));
       } catch {
         notify(t('无法保存到浏览器', 'Local storage unavailable'));
       }
@@ -442,7 +468,8 @@ function reset() {
   stop();
   const saved = w.marks;
   w.$reset();
-  guides.value = true;
+  guides.value = !planet.value;
+
   w.marks = saved;
   query.value = '';
   panel.value = '';
@@ -450,14 +477,18 @@ function reset() {
   sync();
   viewer.value?.fit('iso', undefined, false);
 }
-async function load(file?: File) {
+async function load(file?: File, sample = example.value) {
+  if (loading.value && parts.value.length) return;
+  stop();
   loading.value = true;
   failed.value = false;
   try {
     const v = viewer.value!;
-    const list = await v.load(!!props.english, file);
+    const list = await v.load(!!props.english, file, sample);
     if (!alive) return;
+    example.value = sample;
     filename.value = file?.name || '';
+    collapsed.value = planet.value ? ['B', 'C', 'D', 'E'] : ['C', 'D', 'E'];
     parts.value = list;
     bookmark.value = undefined;
     reset();
@@ -468,7 +499,7 @@ async function load(file?: File) {
       } catch {
         /* Keep text navigation on memory-constrained devices. */
       }
-      s.value.explode = 0.45;
+      s.value.explode = planet.value ? 0 : 0.45;
       sync();
       v.fit('iso', undefined, false);
     }
@@ -476,7 +507,7 @@ async function load(file?: File) {
     if (!file)
       try {
         const saved = JSON.parse(
-          localStorage.getItem('forge-r7-1') || '[]',
+          localStorage.getItem(storageKey.value) || '[]',
         ) as Mark[];
         w.marks = saved.filter(
           (m) =>
@@ -491,6 +522,7 @@ async function load(file?: File) {
       } catch {
         w.marks = [];
       }
+
     sync();
   } catch (e) {
     console.error(e);
@@ -578,6 +610,26 @@ onBeforeUnmount(() => {
         </button>
       </nav>
       <div class="grow"></div>
+      <label class="model-switch" v-if="!w.lab">
+        <select
+          :aria-label="t('切换示例模型', 'Choose example')"
+          :disabled="loading || failed"
+          :value="filename ? 'local' : example"
+          @change="
+            load(
+              undefined,
+              ($event.target as HTMLSelectElement).value === 'r7'
+                ? 'r7'
+                : 'pe01',
+            )
+          "
+        >
+          <option v-if="filename" value="local" disabled>GLB</option>
+          <option value="pe01">PE-01</option>
+          <option value="r7">R7</option>
+        </select>
+        <ChevronDown />
+      </label>
       <button
         v-if="!w.lab"
         class="open"
@@ -610,11 +662,16 @@ onBeforeUnmount(() => {
     </header>
     <div
       class="work"
-      :class="{ lab: w.lab, example: !w.lab && !filename }"
+      :class="{ lab: w.lab, planet, example: !w.lab && !filename }"
       :data-panel="!w.lab && panel ? panel : undefined"
     >
       <div class="shade" v-if="w.lab && panel" @click="panel = ''"></div>
-      <aside v-if="!w.lab" class="tree" :class="{ shown: panel === 'left' }">
+      <GlassPanel
+        as="aside"
+        v-if="!w.lab"
+        class="tree"
+        :class="{ shown: panel === 'left' }"
+      >
         <h2>
           <Layers />{{ t('模型结构', 'Model tree')
           }}<small>{{ parts.length }}</small
@@ -699,11 +756,11 @@ onBeforeUnmount(() => {
         <button v-if="filename" class="restore" @click="load()">
           <RotateCcw />{{ t('返回示例模型', 'Load example') }}
         </button>
-      </aside>
+      </GlassPanel>
       <div class="stage">
         <div class="legend" v-if="!w.lab">
           <div class="identity">
-            <strong>{{ filename ? 'GLB' : 'R7' }}</strong>
+            <strong>{{ filename ? 'GLB' : planet ? 'PE-01' : 'R7' }}</strong>
             <h1 :title="name">{{ name }}</h1>
             <div class="spec">
               {{ parts.length }} PARTS &nbsp;/&nbsp;
@@ -771,13 +828,13 @@ onBeforeUnmount(() => {
                   :y1="m.coords.at(-1)![1]"
                   :x2="m.x"
                   :y2="m.y - 12"
-                  stroke="#df431b"
+                  stroke="#ffbf4d"
                   stroke-width="1"
                 />
                 <polyline
                   :points="m.line"
                   fill="none"
-                  stroke="#df431b"
+                  stroke="#ffbf4d"
                   stroke-width="2"
                 />
                 <circle
@@ -786,7 +843,7 @@ onBeforeUnmount(() => {
                   :cx="p[0]"
                   :cy="p[1]"
                   r="4"
-                  fill="#df431b"
+                  fill="#ffbf4d"
                   stroke="white"
                   stroke-width="2"
                 />
@@ -1066,7 +1123,11 @@ onBeforeUnmount(() => {
           {{ groupNames[plate.group] || t('整机', 'Assembly') }}
         </button>
       </div>
-      <aside class="properties" :class="{ shown: panel === 'right' }">
+      <GlassPanel
+        as="aside"
+        class="properties"
+        :class="{ shown: panel === 'right' }"
+      >
         <h2>
           <SlidersHorizontal />{{
             w.lab ? t('实验参数', 'Lab settings') : t('属性面板', 'Inspector')
@@ -1087,7 +1148,10 @@ onBeforeUnmount(() => {
         <template v-else>
           <section>
             <div class="modelid">
-              {{ active?.id || (filename ? 'GLB' : 'R7  /  GLB') }}
+              {{
+                active?.id ||
+                (filename ? 'GLB' : planet ? 'PE-01  /  GLB' : 'R7  /  GLB')
+              }}
             </div>
             <h3>{{ active?.name || name }}</h3>
             <label
@@ -1104,7 +1168,10 @@ onBeforeUnmount(() => {
             >
             <template v-if="active">
               <label v-for="(n, i) in active.size" :key="i"
-                >{{ axes[i].toUpperCase() }}<b>{{ n.toFixed(1) }} mm</b></label
+                >{{ axes[i].toUpperCase()
+                }}<b>{{
+                  planet ? (n / 1000).toFixed(1) + ' m' : n.toFixed(1) + ' mm'
+                }}</b></label
               >
               <p>{{ active.materials.join(' · ') }}</p>
               <div class="pair">
@@ -1199,7 +1266,7 @@ onBeforeUnmount(() => {
                 }}<input type="checkbox" v-model="s.fill"
               /></label>
               <svg v-if="path" viewBox="0 0 220 150">
-                <path :d="path" stroke="#c75b18" stroke-width="1" fill="none" />
+                <path :d="path" stroke="#ffbf4d" stroke-width="1" fill="none" />
               </svg>
               <p v-else>
                 {{ t('当前平面无交线', 'No intersections') }}
@@ -1242,7 +1309,7 @@ onBeforeUnmount(() => {
             /></label>
           </section>
         </template>
-      </aside>
+      </GlassPanel>
     </div>
     <footer>
       <span class="status"><i />WebGL 2</span

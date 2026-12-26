@@ -1,16 +1,20 @@
 .forge {
-  --ink: #211f1b;
-  --faint: #696861;
-  --edge: #28231b25;
-  --accent: #c5360c;
-  --tint: #ffdfce;
-  color-scheme: light;
+  --ink: #e7f2fc;
+  --faint: #9eb6c8;
+  --edge: #bee2ff2b;
+  --accent: #80dcff;
+  --tint: #43b9ef2b;
+  --glass-edge: #daf4ff45;
+  --rim:
+    inset 0 1px 1px #fff5, inset 1px 0 2px #bdeaff26,
+    inset 0 -2px 2px #a0dbff24, 0 7px 22px #0004;
+  color-scheme: dark;
   display: grid;
   grid-template-rows: 66px minmax(0, 1fr) 33px;
   position: fixed;
   inset: 0;
   height: 100dvh;
-  background: #f4f2ed;
+  background: #0c1621;
   color: var(--ink);
   font:
     13px/1.45 Inter,
@@ -60,7 +64,7 @@
 .forge button:hover,
 .forge a:hover,
 .forge select:hover {
-  background: #372c1a0d;
+  background: #b1dbff19;
 }
 .forge button:disabled,
 .forge fieldset:disabled {
@@ -88,7 +92,7 @@
   font-weight: 500;
   font-size: 11px;
   border-radius: 5px;
-  background: #efece5;
+  background: #dbefff14;
   padding: 1px 6px;
   color: var(--faint);
   margin-left: auto;
@@ -96,7 +100,7 @@
 .forge .search {
   margin: 14px 14px 8px;
   padding: 8px 10px;
-  background: #ebe9e2;
+  background: #080e17a6;
   border-radius: 7px;
   color: var(--faint);
 }
@@ -132,7 +136,7 @@
 }
 .forge .row {
   padding-left: 26px;
-  color: #524e47;
+  color: #c6daeb;
   border-radius: 6px;
   gap: 0;
 }
@@ -188,7 +192,7 @@
   place-content: center;
   justify-items: center;
   gap: 10px;
-  background: #f4f2ed;
+  background: #0c1621;
   z-index: 2;
 }
 .forge .overlay,
@@ -200,7 +204,7 @@
 .forge .tag {
   position: absolute;
   background: var(--accent);
-  color: white;
+  color: #061929;
   font-size: 12px;
   transform: translate(-50%, calc(-100% - 9px));
   max-width: 175px;
@@ -220,19 +224,19 @@
 .forge .viewcube button {
   position: absolute;
   inset: 0;
-  background: #ffffff;
-  border: 1px solid #969188;
+  background: #21374b;
+  border: 1px solid #86a6b9;
   border-radius: 3px;
   font-size: 10px;
-  color: #534f48;
+  color: #eaf5ff;
   backface-visibility: hidden;
 }
 .forge .viewcube button:nth-child(even) {
-  background: #e9e6de;
+  background: #162b40;
 }
 .forge .viewcube button:hover {
-  background: #ffeee2;
-  color: #b8330b;
+  background: #1b435a;
+  color: var(--accent);
 }
 .forge .secondary > div {
   padding: 4px 8px;
@@ -266,7 +270,7 @@
   font-size: 13px;
   justify-content: space-between;
   gap: 8px;
-  color: #58544c;
+  color: #c2d6e7;
   min-height: 30px;
 }
 .forge b {
@@ -292,18 +296,18 @@
 .forge .outline {
   outline-style: none;
   width: 100%;
-  border: 1px solid #d4d0c9;
+  border: 1px solid var(--edge);
   font-size: 12px;
   min-height: 34px;
   gap: 5px;
 }
 .forge .primary {
   background: var(--accent);
-  color: white;
+  color: #061929;
   border-color: var(--accent);
 }
 .forge .primary:hover {
-  background: #ab310d;
+  background: #3398c6;
 }
 .forge .record {
   justify-content: space-between;
@@ -340,7 +344,7 @@
   margin: 12px 0;
 }
 .forge footer {
-  color: #635f57;
+  color: var(--faint);
   font-size: 12px;
   border-top: 1px solid var(--edge);
   gap: 21px;
@@ -356,7 +360,7 @@
   margin-right: 7px;
 }
 .forge {
-  --red: #f34817;
+  --signal: #70d5ff;
   --gutter: clamp(24px, 4vw, 90px);
   --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
   --strip: clamp(128px, 19dvh, 230px);
@@ -391,11 +395,11 @@
   font-weight: 600;
 }
 .forge nav .on {
-  box-shadow: inset 0 -3px var(--red);
+  box-shadow: inset 0 -3px var(--signal);
   color: var(--ink);
 }
 .forge .open {
-  border: 1px solid #211f1b33;
+  border: 1px solid #c2e2ff40;
   border-radius: 20px;
   padding: 8px 14px;
 }
@@ -423,55 +427,101 @@
   --center: calc((100% + var(--frame-left) - var(--frame-right)) / 2);
   position: relative;
   overflow: hidden;
-  --light-left: 34%;
-  --light-right: 26%;
   background:
     radial-gradient(
-      ellipse 47% 85% at 56% 42%,
-      #fffefa 12%,
-      #f8f6f1 54%,
-      transparent
+      ellipse 57% 70% at var(--center) 42%,
+      #41586b 0%,
+      #2c3c4d 47%,
+      transparent 85%
     ),
-    radial-gradient(ellipse 30% 52% at 0% 65%, #f5be99, transparent),
-    radial-gradient(ellipse 28% 66% at 100% 39%, #a7bfd3, transparent),
-    linear-gradient(
-      150deg,
-      #e0e7eb,
-      #f5f1ea 33%,
-      #b3c7d5 50%,
-      #efece6 73%,
-      #f3ceb4
-    );
+    linear-gradient(165deg, #121f2b, #1c2c3a 55%, #0e1926);
 }
-/* Give the floating controls a backdrop without putting lines behind the model. */
 .forge .stage::before {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* Light grazing the glass. Fade the entire pattern out under the model. */
   background:
-    linear-gradient(90deg, #40536918 1px, transparent 1px) center / 32px 32px,
-    linear-gradient(#40536918 1px, transparent 1px) center / 32px 32px,
+    linear-gradient(90deg, #a7dcff18 1px, transparent 1px) center/36px 36px,
+    linear-gradient(#a7dcff18 1px, transparent 1px) center/36px 36px,
+    radial-gradient(ellipse 21% 52% at -3% 65%, #198bbd69, transparent),
+    radial-gradient(ellipse 19% 50% at 104% 37%, #4184b07a, transparent),
     linear-gradient(
-        150deg,
-        transparent 40%,
-        #fffb 51%,
-        transparent 51.25% 71%,
-        #fffc 71.2%,
-        transparent 86%
+        148deg,
+        transparent 38%,
+        #61c6ff17 46%,
+        #90e4ff3a 46.3%,
+        transparent 54%,
+        transparent 68%,
+        #6ad3fe2b 68.25%,
+        transparent 79%
       )
-      left / var(--light-left) 100% no-repeat,
+      left / 32% 100% no-repeat,
     linear-gradient(
-        150deg,
+        153deg,
         transparent 28%,
-        #fff9 40%,
-        transparent 40.25% 56%,
-        #fffb 56.2%,
-        transparent 72%
+        #bce9ff36 28.5%,
+        transparent 37%,
+        transparent 50%,
+        #7bccff39 50.4%,
+        transparent 71%
       )
-      right / var(--light-right) 100% no-repeat;
-  mask-image: linear-gradient(90deg, #000, transparent 34% 74%, #000);
+      right / 27% 100% no-repeat;
+  mask-image: linear-gradient(90deg, #000 4%, transparent 33% 74%, #000 98%);
 }
+.forge header {
+  background: linear-gradient(100deg, #101e2b, #132333 58%, #111d29);
+}
+.forge .brand svg {
+  color: var(--accent);
+}
+.forge .model-switch {
+  display: flex;
+  position: relative;
+  font: 600 13px var(--mono);
+  color: var(--ink);
+}
+.forge .model-switch select {
+  appearance: none;
+  padding: 8px 23px 8px 10px;
+}
+.forge .model-switch svg {
+  position: absolute;
+  right: 5px;
+  pointer-events: none;
+  width: 14px;
+}
+.forge option {
+  background: #142331;
+  color: var(--ink);
+}
+.forge .planet .identity strong {
+  font-size: clamp(49px, min(5.9vw, 10dvh), 116px);
+  letter-spacing: -0.065em;
+}
+.forge .identity strong {
+  color: #f0f7ff;
+}
+.forge .planet .actions {
+  gap: clamp(4px, 0.6vw, 14px);
+}
+.forge .planet .actions button {
+  gap: 5px;
+}
+.forge .actions button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.forge .catalogue {
+  background: radial-gradient(ellipse at 47% 0%, #273b4f6b, transparent 77%);
+}
+.forge .catalogue button[aria-pressed='true'] {
+  background: linear-gradient(to bottom, #61caf412, transparent);
+}
+.forge .planet .catalogue .thumbnail {
+  filter: brightness(1.35) drop-shadow(0 7px 6px #0005);
+}
+
 .forge .scene {
   position: absolute;
   inset: 0;
@@ -488,11 +538,11 @@
   left: 23%;
   width: 54%;
   height: 9%;
-  background: radial-gradient(ellipse, #503f2c36, transparent 68%);
+  background: radial-gradient(ellipse, #020e1c78, transparent 68%);
   filter: blur(6px);
 }
 .forge .viewport {
-  filter: drop-shadow(3px 12px 7px #43311e24);
+  filter: drop-shadow(3px 12px 7px #030c173b);
 }
 .forge .legend {
   position: absolute;
@@ -525,7 +575,7 @@
 .forge h1::after {
   display: block;
   content: '';
-  background: var(--red);
+  background: #ffbc54;
   width: 42px;
   height: 3px;
   margin: 20px 0 14px;
@@ -540,80 +590,68 @@
 .forge .secondary > div,
 .forge .labtitle,
 .forge aside {
-  border: 1px solid #fffefaed;
+  border: 1px solid var(--glass-edge);
   background:
-    linear-gradient(135deg, #ffffffa8, #ffffff36 52%, #fcf9ed69), #f6f3ed73;
-  backdrop-filter: blur(18px) saturate(155%);
-  box-shadow:
-    inset 0 2px 2px #fff,
-    inset 0 -2px 3px #69593a17,
-    inset 2px 0 3px #fff,
-    0 0 0 1px #77644a13,
-    0 3px 6px #5c493710,
-    0 12px 26px -9px #61533530;
-  border-radius: 26px;
+    linear-gradient(140deg, #c1e9ff24, transparent 57%, #8bceff0d), #0d1a28cb;
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: var(--rim);
+  border-radius: 23px;
 }
 .forge .glass {
-  border: 1px solid #fff7;
-  background: linear-gradient(
-    130deg,
-    #fffa,
-    #ffffff0a 35%,
-    #ffffff40 80%,
-    #fff5
-  );
-  backdrop-filter: var(--refraction, blur(3px)) blur(0.85px) saturate(145%);
+  border: 1px solid #c0e6ff70;
+  background:
+    radial-gradient(ellipse 105% 75% at 20% -18%, #efffff36, transparent 81%),
+    linear-gradient(
+      127deg,
+      #b9e4ff24,
+      transparent 33%,
+      #3f74970e 66%,
+      #d4edff1b
+    ),
+    #0d22382b;
+  backdrop-filter: blur(0.7px) var(--refraction, blur(4px)) saturate(130%);
   box-shadow:
-    inset 0 2px 3px #fff,
-    inset 0 -2px 3px #fff9,
-    inset 1px 0 4px #fff,
-    inset -2px -4px 8px #34446030,
-    0 0 0 1px #3848641f,
-    0 3px 6px #2b32421f,
-    0 12px 24px -9px #30394636;
+    inset 0 2px 2px #fcffff8a,
+    inset 2px 0 4px #c4f2ff38,
+    inset 0 -2px 2px #b4e6ff7a,
+    inset 0 -6px 8px #65bcf21a,
+    0 1px 2px #02091299,
+    0 6px 13px #0209154d,
+    0 16px 32px -10px #0008;
+  text-shadow: 0 1px 3px #001528aa;
+}
+.forge .glass button,
+.forge .glass select {
+  text-shadow: inherit;
+}
+.forge .glass output {
+  color: #9ee8ff;
+}
+.forge .glass .play {
+  text-shadow: none;
+}
+.forge .glass .active {
+  color: #bcf1ff;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .forge .glass::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    z-index: -1;
-    background: radial-gradient(
-      85px circle at var(--shine-x) var(--shine-y),
-      #fffb,
-      transparent
-    );
-    opacity: 0;
-    transition: opacity 0.2s;
+  .forge .glass:has(button:active) .lens {
+    scale: 0.91 1.05;
   }
-  .forge .glass:hover::before {
-    opacity: 1;
+  .forge .play:active {
+    scale: 0.92;
   }
 }
 .forge .glass::after {
   content: '';
   position: absolute;
-  inset: 0;
-  padding: 2px;
+  inset: -1px;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(
-    140deg,
-    white 10%,
-    transparent 37%,
-    #ffffff36 55%,
-    white 88%
-  );
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask-composite: exclude;
+  background: var(--rim-light, none) center/100% 100%;
 }
 @media (prefers-reduced-transparency: reduce) {
   .forge .glass {
-    background: #faf9f6;
+    background: #112234;
     backdrop-filter: none;
   }
 }
@@ -641,11 +679,11 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: linear-gradient(#ff6933, #ee3805);
+  background: linear-gradient(#a0eaff, #51b7ef);
   box-shadow:
-    inset 0 1px 2px #ffb19b,
-    0 4px 10px #c2341236;
-  color: white;
+    inset 0 1px 2px #dff9ff,
+    0 4px 10px #039ee752;
+  color: #0a2238;
 }
 .forge .play:hover {
   filter: brightness(1.08);
@@ -656,8 +694,8 @@
   appearance: none;
   background: linear-gradient(
       90deg,
-      var(--red) var(--progress),
-      #30281d29 var(--progress)
+      var(--signal) var(--progress),
+      #bccfdd50 var(--progress)
     )
     center / 100% 4px no-repeat;
 }
@@ -673,8 +711,8 @@
   );
   border: 1px solid white;
   box-shadow:
-    0 1px 5px #5429075e,
-    inset 0 -1px 3px #953c1233;
+    0 1px 5px #06213d5e,
+    inset 0 -1px 3px #6596af44;
   backdrop-filter: blur(1px);
   border-radius: 50%;
   transition: transform 0.2s;
@@ -688,7 +726,7 @@
   margin-top: 12px;
 }
 .forge .actions button {
-  color: #504c46;
+  color: #d6e7f3;
 }
 .forge .toolbar,
 .forge .bottom,
@@ -735,17 +773,21 @@
   height: var(--tool-height);
   border-radius: 21px;
   transform: translateY(calc(var(--tool) * (100% + 3px)));
-  transition: transform 0.38s cubic-bezier(0.2, 1.35, 0.34, 1);
+  transition:
+    transform 0.38s cubic-bezier(0.2, 1.35, 0.34, 1),
+    scale 0.3s cubic-bezier(0.16, 1.5, 0.32, 1);
 }
 .forge .lens,
 .forge .toolbar .section-tool.active {
-  background: linear-gradient(155deg, #fff6e9a6, #ff976359 66%, #ff713966);
+  background:
+    radial-gradient(ellipse 94% 63% at 50% -6%, #d1fbff82, transparent),
+    linear-gradient(150deg, #7fdaff40 0%, #0892d54d 58%, #8ae5ff5c);
   box-shadow:
-    inset 0 -2px 3px #fff9,
-    inset 0 2px 2px white,
-    inset 0 -4px 8px #ff6b214d,
-    0 1px 2px #9c42143d,
-    0 4px 9px #9e421421;
+    inset 0 1px 2px #efffffeb,
+    inset 1px 0 2px #e0fbff90,
+    inset 0 -3px 4px #7bddff99,
+    inset 0 -1px 1px #cff8ff9e,
+    0 4px 8px #00152c61;
 }
 
 .forge .axis {
@@ -769,10 +811,10 @@
   left: var(--center);
   transform: translateX(-50%);
   font-size: 12px;
-  color: #635d54;
-  text-shadow: 0 1px white;
+  color: #c5d8e9;
+  text-shadow: 0 1px #132f43;
   padding: 4px 12px;
-  background: #f4f2edb3;
+  background: #0c182685;
   border-radius: 18px;
   white-space: nowrap;
 }
@@ -788,18 +830,18 @@
 .forge .secondary > div,
 .forge .labtitle {
   padding: 7px 12px;
-  background-color: #faf9f2d9;
+  background-color: #0d1e30c9;
 }
 .forge .secondary input:not([type]) {
   padding-left: 10px;
 }
 .forge .guides polyline {
-  stroke: #443a31;
+  stroke: #cbe5f5;
   fill: none;
   stroke-width: 1;
 }
 .forge .guides circle {
-  fill: var(--red);
+  fill: var(--signal);
   stroke: white;
   stroke-width: 1.5;
 }
@@ -809,21 +851,21 @@
   height: 32px;
   width: 32px;
   font: 600 12px var(--mono);
-  color: #231d1a;
+  color: #d7efff;
   box-shadow:
-    0 0 0 1px #40362e9c,
-    0 2px 6px #3423151c;
-  background-color: #fff9;
+    0 0 0 1px #bad6ee63,
+    0 2px 6px #081a2d50;
+  background-color: #132435ad;
 }
 .forge .pin:hover {
-  background: var(--red);
-  color: white;
+  background: var(--signal);
+  color: #061929;
 }
 .forge .catalogue {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   margin: 0 var(--gutter);
-  border-top: 1px solid #49463f;
+  border-top: 1px solid var(--edge);
   padding: 12px 0;
   position: relative;
 }
@@ -870,12 +912,12 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: var(--red);
+  background: var(--signal);
 }
 .forge .shade {
   position: absolute;
   inset: 0;
-  background: #211d160f;
+  background: #060f1957;
   z-index: 2;
 }
 .forge aside {
@@ -883,7 +925,7 @@
   position: absolute;
   inset: 12px auto 12px 12px;
   width: min(325px, 92vw);
-  background-color: #fbfaf6e8;
+  background-color: #0e2030e8;
   z-index: 3;
   overflow: auto;
   scrollbar-width: thin;
@@ -893,51 +935,57 @@
   grid-row: 1 / 2;
   width: var(--drawer);
   background:
-    linear-gradient(135deg, #ffffff80, transparent 40%, #ffffff38), #f9fafbf5;
-  border-color: #fffc;
-  backdrop-filter: blur(20px) saturate(150%);
+    var(--rim-light, none) center/100% 100% no-repeat,
+    linear-gradient(135deg, #e7f9ff16, transparent 32%, #accfff0d),
+    #0c1a29fa;
+  border-color: #c1ebff78;
+  backdrop-filter: blur(8px) var(--refraction, blur(2px)) saturate(130%);
   box-shadow:
-    inset 0 2px 3px white,
-    inset 1px 0 4px white,
-    inset 0 -2px 3px #fffd,
-    inset -2px -4px 10px #40567726,
-    0 0 0 1px #3547611a,
-    0 5px 12px #28364514,
-    0 18px 38px -14px #28364545;
+    var(--rim),
+    inset -2px -3px 8px #86d2ff29,
+    inset 2px 0 4px #e6fcff35,
+    0 3px 24px #020c1780;
 }
 @supports (backdrop-filter: blur(1px)) {
   .forge .work[data-panel] aside {
-    background-color: #fcfcf98c;
+    background-color: #0b192a70;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
   .forge .work[data-panel] aside {
-    background-color: #faf9f6;
+    background: #112234;
     backdrop-filter: none;
   }
 }
 .forge .work[data-panel] :is(h2, .restore) {
-  background: #ffffff4a;
+  background: #bccfff08;
 }
 .forge .work[data-panel] .properties h2 {
   position: sticky;
   top: 0;
   z-index: 1;
   backdrop-filter: blur(16px);
-  background-color: #ffffff94;
+  background:
+    var(--rim-light, none) top center / 100% var(--glass-height, 100%) no-repeat,
+    #102035a6;
+}
+
+.forge .work[data-panel] .properties {
+  scrollbar-width: thin;
+  scrollbar-color: #acd8f766 transparent;
 }
 .forge .work[data-panel] :is(.search, small) {
-  background: #ffffff87;
-  box-shadow: inset 0 0 0 1px #30415917;
+  background: #07121e73;
+  box-shadow: inset 0 0 0 1px #c6eaff14;
 }
 .forge .work[data-panel] .outline {
-  background: #ffffff63;
+  background: #b6d7eb11;
 }
 .forge .work[data-panel] .outline:hover {
-  background: #fffc;
+  background: #aad9ff33;
 }
 .forge .toolbar [aria-expanded='true'] {
-  background: #ffffff9c;
+  background: #aad9ff30;
   color: var(--accent);
 }
 .forge .properties {
@@ -1047,27 +1095,34 @@
     grid-template-rows: 52px minmax(0, 1fr) 28px;
     font-size: 12px;
   }
-  .forge .stage {
-    --light-left: 100%;
-    --light-right: 100%;
-    background:
-      radial-gradient(
-        ellipse 82% 50% at 50% 45%,
-        #fffefa 22%,
-        #f8f6f1 57%,
-        transparent
-      ),
-      radial-gradient(ellipse 77% 43% at 99% 95%, #f5be99, transparent),
-      linear-gradient(
-        150deg,
-        #e0e7eb,
-        #f5f1ea 15%,
-        #b3c7d5 28%,
-        #efece6 64%,
-        #b3c7d5 88%,
-        #f3ceb4
-      );
+  .forge .planet .identity strong {
+    font-size: 26px;
   }
+  .forge .model-switch {
+    font-size: 11px;
+  }
+  .forge .model-switch select {
+    padding: 5px 13px 5px 4px;
+  }
+  .forge .model-switch svg {
+    width: 11px;
+    right: 0;
+  }
+  .forge .planet .actions {
+    gap: 6px;
+  }
+  .forge .planet .actions button {
+    gap: 4px;
+    font-size: 11px;
+    padding: 4px;
+  }
+  .forge .planet .actions svg {
+    width: 14px;
+  }
+  .forge .hint {
+    text-shadow: 0 1px 5px #001225;
+  }
+
   .forge .stage::before {
     mask-image: linear-gradient(#000, transparent 30% 65%, #000);
   }
@@ -1166,6 +1221,9 @@
   .forge .work[data-panel] {
     --sheet: clamp(220px, 40dvh, 350px);
     grid-template-rows: minmax(0, 1fr);
+  }
+  .forge .work[data-panel] .properties section {
+    padding: 13px 17px;
   }
   .forge .work[data-panel] aside {
     inset: auto 8px 8px;
@@ -1361,5 +1419,22 @@
 @media (prefers-reduced-motion: reduce) {
   .forge * {
     transition: none !important;
+  }
+}
+
+@media (max-width: 440px) {
+  .forge .planet .actions {
+    gap: 8px;
+  }
+  .forge .planet .actions button {
+    padding: 3px;
+  }
+  .forge .lang {
+    padding: 3px;
+  }
+}
+@media (max-height: 580px) {
+  .forge .planet .identity strong {
+    display: none;
   }
 }

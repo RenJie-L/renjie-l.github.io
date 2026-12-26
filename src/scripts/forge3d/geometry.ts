@@ -25,7 +25,11 @@ export function measure(mode: Mode, p: Vector3[], normal?: Vector3) {
       return 0;
   }
 }
-export function formatMeasure(mode: Mode, n: number) {
+export function formatMeasure(mode: Mode, n: number, metres = false) {
+  if (metres && mode !== 'angle')
+    return mode === 'area'
+      ? (n / 1e6).toFixed(2) + ' m²'
+      : (n / 1000).toFixed(2) + ' m';
   return (
     n.toFixed(2) + (mode === 'angle' ? '°' : mode === 'area' ? ' mm²' : ' mm')
   );

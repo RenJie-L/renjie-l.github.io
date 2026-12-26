@@ -7,6 +7,7 @@ import { MeshBVH, acceleratedRaycast } from 'three-mesh-bvh';
 import { section, type Axis, type XYZ } from './geometry';
 import { Cap } from './Cap';
 import { renderCatalogue, travel } from './catalogue';
+import { finishSteel } from './Planet';
 import { Lab } from './lab';
 
 export interface Part {
@@ -76,6 +77,8 @@ function release(root: T.Object3D) {
 }
 export class Viewer {
   renderer: T.WebGLRenderer;
+  private planet = false;
+  private panorama = false;
   private scene = new T.Scene();
   private model = new T.Group();
   private parts = new Map<string, Entry>();
@@ -87,7 +90,7 @@ export class Viewer {
   private ray = new T.Raycaster();
   private contour = new T.LineSegments(
     new T.BufferGeometry(),
-    new T.LineBasicMaterial({ color: 0xff7528, depthTest: false }),
+    new T.LineBasicMaterial({ color: 0xfec054, depthTest: false }),
   );
   private plane = new T.Plane();
   private cap = new Cap();
@@ -186,7 +189,12 @@ export class Viewer {
     // The frame guides composition only. Project into the entire canvas so
     // panning, raycasting and annotations also work outside the frame.
     const { offsetLeft, offsetTop, clientWidth, clientHeight } = this.frame;
-    const scale = h / Math.max(1, Math.min(clientHeight, clientWidth));
+    const scale =
+      h /
+      Math.max(
+        1,
+        Math.min(clientHeight * (this.panorama ? 1.57 : 1), clientWidth),
+      );
     const c = this.camera;
     if (c instanceof T.PerspectiveCamera) {
       c.fov = T.MathUtils.radToDeg(2 * Math.atan(halfFovTan * scale));
@@ -205,7 +213,8 @@ export class Viewer {
       h,
     );
   }
-  async load(english: boolean, file?: File) {
+  async load(english: boolean, file?: File, example: 'pe01' | 'r7' = 'pe01') {
+    const planet = !file && example === 'pe01';
     const manager = new T.LoadingManager();
     manager.setURLModifier((url) => {
       if (!/^(blob:|data:)/.test(url))
@@ -214,7 +223,7 @@ export class Viewer {
     });
     const data = file
       ? await file.arrayBuffer()
-      : await fetch('/assets/forge3d/r7.glb', {
+      : await fetch('/assets/forge3d/' + example + '.glb', {
           signal: this.events.signal,
         }).then((r) => {
           if (!r.ok) throw Error('Model unavailable');
@@ -277,6 +286,7 @@ export class Viewer {
               ? original.clone()
               : new T.MeshStandardMaterial({ color: 0xb7c1c8 });
           mesh.material.side = T.DoubleSide;
+          if (planet) finishSteel(mesh.material);
           mesh.userData.base = {
             opacity: mesh.material.opacity,
             transparent: mesh.material.transparent,
@@ -312,6 +322,8 @@ export class Viewer {
     }
     release(this.model);
     this.model.clear();
+    this.planet = planet;
+    this.hover = '';
     this.parts = entries;
     this.span = this.targetSpan = span;
     this.model.position.copy(center).negate();
@@ -324,9 +336,9 @@ export class Viewer {
     return list;
   }
   catalogue() {
-    return renderCatalogue(this.renderer, this.scene, this.model);
+    return renderCatalogue(this.renderer, this.scene, this.model, this.planet);
   }
-  // R7 callouts use the source assembly coordinates, before GLB quantization.
+  // Callouts use the source assembly coordinates, before GLB quantization.
   projectAnchor(id: string, point: readonly number[]) {
     const part = this.parts.get(id);
     if (!part?.object.visible) return null;
@@ -341,6 +353,7 @@ export class Viewer {
     this.lab.root.visible = active;
     this.cap.visible = false;
     this.model.visible = !active;
+    this.scene.environmentIntensity = this.planet && !active ? 0.55 : 0.68;
     this.contour.visible = !active && !!this.settings?.cut;
     this.controls.minDistance = active ? 0.08 : this.span * 0.03;
     this.controls.maxDistance = active ? 8 : this.span * 10;
@@ -357,10 +370,50 @@ export class Viewer {
       box.getCenter(center);
       size = box.getSize(new V()).length();
     }
+    let narrow = false;
+    if (
+      !item &&
+      !lab &&
+      this.planet &&
+      this.settings?.hidden.length &&
+      this.settings.explode === 0
+    ) {
+      const bounds = new T.Box3();
+      for (const m of this.visible()) bounds.expandByObject(m, true);
+      const dims = bounds.getSize(new V());
+      if (!bounds.isEmpty()) {
+        bounds.getCenter(center);
+        size = Math.max(dims.x, dims.y, dims.z);
+        narrow = dims.y > size * 0.55;
+      }
+    }
+    this.panorama =
+      !narrow &&
+      this.planet &&
+      !lab &&
+      !item &&
+      !['top', 'bottom'].includes(view);
+    if (this.panorama && view === 'iso')
+      center.y +=
+        this.span *
+        (-0.045 + 0.105 * Math.max(0, this.targetSpan / this.span - 1));
     const dir = new V(
-      ...(lab && view === 'iso' ? [0.72, 0.92, 1] : views[view]),
+      ...(lab && view === 'iso'
+        ? [0.72, 0.92, 1]
+        : this.planet && view === 'iso'
+          ? [
+              0.395,
+              narrow
+                ? 0.58
+                : this.frame.clientWidth < this.frame.clientHeight
+                  ? 0.64
+                  : 0.34,
+              1,
+            ]
+          : views[view]),
     ).normalize();
-    this.viewSize = size * (lab ? 1.14 : 1.17);
+    this.viewSize =
+      size * (lab ? 1.14 : this.panorama ? 1.12 : narrow ? 1.37 : 1.17);
     c.near = size / 1000;
     c.far = Math.max(this.span, 1) * 40;
     c.zoom = 1;
@@ -414,8 +467,8 @@ export class Viewer {
         const mat = mesh.material,
           base = mesh.userData.base;
         mat.emissive.copy(base.emissive);
-        if (selected.includes(id)) mat.emissive.setHex(0xb72504);
-        else if (this.hover === id) mat.emissive.setHex(0x622109);
+        if (selected.includes(id)) mat.emissive.setHex(0x0178b4);
+        else if (this.hover === id) mat.emissive.setHex(0x124467);
         mat.opacity = ghost.includes(id) ? 0.23 : base.opacity;
         mat.transparent = ghost.includes(id) || base.transparent;
         mat.depthWrite = !ghost.includes(id) && base.depthWrite;
@@ -648,6 +701,7 @@ export class Viewer {
       target: this.controls.target.toArray(),
       zoom: this.camera.zoom,
       viewSize: this.viewSize,
+      panorama: this.panorama,
     };
   }
   restore(b: ReturnType<Viewer['bookmark']>) {
@@ -656,6 +710,7 @@ export class Viewer {
     this.controls.target.fromArray(b.target);
     this.camera.zoom = b.zoom;
     this.viewSize = b.viewSize;
+    this.panorama = b.panorama;
     this.resize();
     this.controls.update();
   }

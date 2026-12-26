@@ -3,11 +3,20 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3, Plane, Mesh, BoxGeometry, Triangle } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { pins, plates, travel } from '../src/scripts/forge3d/catalogue.ts';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import {
+  planetPins,
+  planetPlates,
+  pins,
+  plates,
+  travel,
+} from '../src/scripts/forge3d/catalogue.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import {
   measure,
+  formatMeasure,
   section,
   cutTriangle,
   summarize,
@@ -76,8 +85,56 @@ test('optimized R7 preserves stable assembly IDs, transforms and shared meshes',
     assert.equal(part.userData.offset.length, 3);
   }
 });
+test('PE-01 has bilingual, independently selectable parts with their UVs and shared geometry', async () => {
+  await MeshoptDecoder.ready;
+  const doc = await new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
+    .read('public/assets/forge3d/pe01.glb');
+  const root = doc.getRoot();
+  const entries = new Map(
+    root
+      .listScenes()[0]
+      .listChildren()
+      .map((n) => [n.getName(), n]),
+  );
+  assert.equal(entries.size, 262);
+  assert.equal(entries.size, root.listNodes().length);
+  assert.equal(root.listMeshes().length, 37);
+  assert.equal(
+    entries.get('D02-01').getMesh(),
+    entries.get('D02-07').getMesh(),
+  );
+  let triangles = 0;
+  for (const [key, node] of entries) {
+    const { cn, en, offset } = node.getExtras();
+    assert.ok(cn && en && cn !== en);
+    assert.ok(offset.length === 3 && offset.every(Number.isFinite));
+    assert.match(key, /^[A-E]\d{2}(-\d{2})?$/);
+    const mesh = node.getMesh();
+    assert.equal(mesh.listPrimitives().length, 1);
+    const p = mesh.listPrimitives()[0];
+    assert.ok(p.getAttribute('COLOR_0') && p.getAttribute('TEXCOORD_0'));
+    assert.ok(p.getMaterial().getBaseColorTexture().getImage().length);
+    triangles += p.getIndices().getCount() / 3;
+  }
+  assert.equal(triangles, 545100);
+  for (const pin of planetPins) assert.ok(entries.has(pin.id));
+  for (const plate of planetPlates)
+    for (const id of plate.parts) {
+      assert.equal(id[0], plate.group);
+      assert.ok(entries.has(id));
+    }
+});
+test('PE-01 reports design dimensions in metres while R7 retains millimetres', () => {
+  assert.equal(formatMeasure('height', 1023400, true), '1023.40 m');
+  assert.equal(formatMeasure('area', 1250000, true), '1.25 m²');
+  assert.equal(formatMeasure('angle', 30, true), '30.00°');
+  assert.equal(formatMeasure('distance', 750), '750.00 mm');
+});
+
 test('production routes link the assembly inspector from both locales', async () => {
-  for (const asset of ['cover.webp', 'r7.glb']) {
+  for (const asset of ['cover.webp', 'r7.glb', 'pe01.glb']) {
     const path = 'assets/forge3d/' + asset;
     assert.deepEqual(
       await readFile('dist/' + path),
